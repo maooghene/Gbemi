@@ -2,6 +2,7 @@ import type { Channel, PublicUser } from '@gbemi/validation';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
+import { Admin } from './Admin';
 import { api } from './api';
 import { Field, Screen, Submit, TextButton } from './ui';
 
@@ -58,6 +59,8 @@ function Verify({ user, onUser }: { user: PublicUser; onUser: OnUser }) {
 export default function App() {
   const [user, setUser] = useState<PublicUser | null | undefined>(undefined);
   const [error, setError] = useState('');
+  const [admin, setAdmin] = useState(false);
+  const closeAdmin = useCallback(() => setAdmin(false), []);
 
   const restore = useCallback(() => {
     setError('');
@@ -76,11 +79,13 @@ export default function App() {
   } else if (user === undefined) screen = <Screen title="Loading…" />;
   else if (!user) screen = <SignIn onUser={setUser} />;
   else if (!user.emailVerified || !user.phoneVerified) screen = <Verify user={user} onUser={setUser} />;
+  else if (admin && user.roles.includes('PLATFORM_ADMIN')) screen = <Admin onBack={closeAdmin} />;
   else {
     screen = (
       <Screen title={`Welcome, ${user.fullName}`}>
         <Text>Your email and phone are verified.</Text>
-        <Submit title="Sign out" action={async () => { await api.logout(); setUser(null); }} />
+        {user.roles.includes('PLATFORM_ADMIN') && <TextButton title="Manage routes and fares" onPress={() => setAdmin(true)} />}
+        <Submit title="Sign out" action={async () => { await api.logout(); setAdmin(false); setUser(null); }} />
       </Screen>
     );
   }

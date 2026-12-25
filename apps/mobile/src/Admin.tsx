@@ -1,0 +1,157 @@
+import type { AdminRoute } from '@gbemi/validation';
+import { useCallback, useEffect, useState } from 'react';
+import { BackHandler, Switch, Text, View } from 'react-native';
+import { api } from './api';
+import { Field, Screen, Submit, TextButton } from './ui';
+
+const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
+const pairKey = (from: string, to: string) => `${from}:${to}`;
+
+function RouteForm({ route, onSaved }: { route?: AdminRoute; onSaved: (route: AdminRoute) => void }) {
+  const [name, setName] = useState(route?.name ?? '');
+  const [stops, setStops] = useState(route?.stops.map((s) => s.name).join('\n') ?? '');
+  const [active, setActive] = useState(route?.active ?? true);
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <View>
+      <Field label="Route name" value={name} onChangeText={setName} placeholder="Lagos to Ibadan" autoCapitalize="words" />
+      <Field
+        label="Stops, one per line, in travel order"
+        value={stops}
+        onChangeText={setStops}
+        multiline
+        numberOfLines={5}
+        textAlignVertical="top"
+        autoCapitalize="words"
+      />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+        <Switch value={active} onValueChange={setActive} accessibilityLabel="Active" />
+        <Text>Active (drivers can publish trips on it)</Text>
+      </View>
+      <Submit
+        title={route ? 'Save route' : 'Add route'}
+        action={async () => {
+          setSaved(false);
+          const input = { name, stops: lines(stops), active };
+          const result = route ? await api.admin.updateRoute(route.id, input) : await api.admin.createRoute(input);
+          setSaved(true);
+          onSaved(result.route);
+        }}
+      />
+      {saved ? <Text style={{ marginTop: 8 }}>Route saved.</Text> : null}
+    </View>
+  );
+}
+
+function Fares({ route, onSaved }: { route: AdminRoute; onSaved: (route: AdminRoute) => void }) {
+  const pairs = route.stops.flatMap((from, i) => route.stops.slice(i + 1).map((to) => ({ from, to })));
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(route.fares.map((f) => [pairKey(f.fromLocationId, f.toLocationId), String(f.amount)])),
+  );
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <View>
+      {pairs.map(({ from, to }) => {
+        const key = pairKey(from.locationId, to.locationId);
+        return (
+          <Field
+            key={key}
+            label={`${from.name} → ${to.name} (₦)`}
+            value={values[key] ?? ''}
+            onChangeText={(text) => {
+              setSaved(false);
+              setValues((v) => ({ ...v, [key]: text.replace(/\D/g, '') }));
+            }}
+            keyboardType="number-pad"
+          />
+        );
+      })}
+      <Submit
+        title="Save fares"
+        action={async () => {
+          const fares = pairs.flatMap(({ from, to }) => {
+            const value = values[pairKey(from.locationId, to.locationId)];
+            return value ? [{ fromLocationId: from.locationId, toLocationId: to.locationId, amount: Number(value) }] : [];
+          });
+          onSaved((await api.admin.setFares(route.id, { fares })).route);
+          setSaved(true);
+        }}
+      />
+      {saved ? <Text style={{ marginTop: 8 }}>Fares saved.</Text> : null}
+    </View>
+  );
+}
+
+const heading = { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 12 } as const;
+
+export function Admin({ onBack }: { onBack: () => void }) {
+  const [routes, setRoutes] = useState<AdminRoute[]>();
+  /** A route id, 'new', or null for the list */
+  const [open, setOpen] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      setRoutes(await api.admin.routes());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load routes');
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The Android back button goes to the list first, then home.
+  const back = useCallback(() => {
+    if (open) setOpen(null);
+    else onBack();
+    return true;
+  }, [open, onBack]);
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', back);
+    return () => subscription.remove();
+  }, [back]);
+
+  const replace = (route: AdminRoute) => setRoutes((all = []) => [...all.filter((r) => r.id !== route.id), route].sort((a, b) => a.name.localeCompare(b.name)));
+  const route = routes?.find((r) => r.id === open);
+
+  if (open === 'new') {
+    return (
+      <Screen key="new" title="Add a route">
+        <RouteForm onSaved={(created) => { replace(created); setOpen(created.id); }} />
+        <TextButton title="Back to routes" onPress={back} />
+      </Screen>
+    );
+  }
+  if (route) {
+    return (
+      <Screen key={route.id} title={route.name}>
+        <RouteForm route={route} onSaved={replace} />
+        <Text style={heading}>Suggested fares</Text>
+        <Fares key={route.stops.map((s) => s.locationId).join()} route={route} onSaved={replace} />
+        <TextButton title="Back to routes" onPress={back} />
+      </Screen>
+    );
+  }
+  return (
+    <Screen key="list" title="Routes and fares">
+      <Text>A route runs one way. Add the return journey as a separate route.</Text>
+      {error ? (
+        <View>
+          <Text style={{ color: '#b91c1c', marginTop: 12 }}>{error}</Text>
+          <TextButton title="Try again" onPress={load} />
+        </View>
+      ) : null}
+      {!routes && !error ? <Text style={{ marginTop: 16 }}>Loading…</Text> : null}
+      {routes?.length === 0 ? <Text style={{ marginTop: 16 }}>No routes yet.</Text> : null}
+      {routes?.map((r) => (
+        <TextButton key={r.id} title={`${r.name} (${r.stops.length} stops${r.active ? '' : ', inactive'})`} onPress={() => setOpen(r.id)} />
+      ))}
+      <TextButton title="+ Add a route" onPress={() => setOpen('new')} />
+      <TextButton title="Back to home" onPress={onBack} />
+    </Screen>
+  );
+}
