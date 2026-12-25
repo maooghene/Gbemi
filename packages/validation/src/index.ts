@@ -69,3 +69,40 @@ export interface AuthResponse {
   /** Sent to the mobile app only. The website keeps it in an httpOnly cookie. */
   refreshToken?: string;
 }
+
+const stopName = z.string().trim().min(2, 'Each stop needs a name').max(60);
+
+export const routeSchema = z.object({
+  name: z.string().trim().min(3, 'Give the route a name').max(80),
+  stops: z
+    .array(stopName)
+    .min(2, 'A route needs at least two stops')
+    .max(12, 'A route can have at most 12 stops')
+    .refine((s) => new Set(s.map((n) => n.toLowerCase())).size === s.length, 'A stop appears twice'),
+  active: z.boolean().default(true),
+});
+
+export const faresSchema = z.object({
+  fares: z
+    .array(
+      z.object({
+        fromLocationId: z.uuid(),
+        toLocationId: z.uuid(),
+        /** Whole naira, as typed by the admin */
+        amount: z.number().int('Use whole naira').min(100, 'A fare must be at least 100 naira').max(1_000_000),
+      }),
+    )
+    .max(66),
+});
+
+export type RouteInput = z.input<typeof routeSchema>;
+export type FaresInput = z.infer<typeof faresSchema>;
+
+export interface AdminRoute {
+  id: string;
+  name: string;
+  active: boolean;
+  /** In travel order */
+  stops: { locationId: string; name: string }[];
+  fares: FaresInput['fares'];
+}

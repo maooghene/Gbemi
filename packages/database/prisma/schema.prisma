@@ -91,3 +91,41 @@ model AuditLog {
 
   @@index([createdAt])
 }
+
+model Location {
+  id    String      @id @default(uuid()) @db.Uuid
+  name  String      @unique
+  stops RouteStop[]
+}
+
+/// One direction of travel. The return journey is its own route.
+model Route {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String         @unique
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now()) @db.Timestamptz
+  stops     RouteStop[]
+  fares     SuggestedFare[]
+}
+
+model RouteStop {
+  routeId    String   @db.Uuid
+  locationId String   @db.Uuid
+  position   Int
+  route      Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  location   Location @relation(fields: [locationId], references: [id])
+
+  @@id([routeId, locationId])
+  @@unique([routeId, position])
+}
+
+model SuggestedFare {
+  routeId        String @db.Uuid
+  fromLocationId String @db.Uuid
+  toLocationId   String @db.Uuid
+  /// Whole kobo
+  amountKobo     Int
+  route          Route  @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@id([routeId, fromLocationId, toLocationId])
+}

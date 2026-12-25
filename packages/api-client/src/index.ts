@@ -1,4 +1,4 @@
-import type { AuthResponse, Channel, LoginInput, PublicUser, RegisterInput } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -30,7 +30,7 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
   async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(`${baseUrl}/v1/auth${path}`, {
+      response = await fetch(`${baseUrl}/v1${path}`, {
         method,
         credentials: 'include',
         headers: {
@@ -61,7 +61,7 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
       const refreshToken = await tokenStore?.get();
       if (client === 'mobile' && !refreshToken) return null;
       try {
-        return await accept(await send<AuthResponse>('POST', '/refresh', { refreshToken }));
+        return await accept(await send<AuthResponse>('POST', '/auth/refresh', { refreshToken }));
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           accessToken = null;
@@ -87,14 +87,20 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
   }
 
   return {
+    admin: {
+      routes: async () => (await authed<{ routes: AdminRoute[] }>('GET', '/admin/routes')).routes,
+      createRoute: (input: RouteInput) => authed<{ route: AdminRoute }>('POST', '/admin/routes', input),
+      updateRoute: (id: string, input: RouteInput) => authed<{ route: AdminRoute }>('PUT', `/admin/routes/${id}`, input),
+      setFares: (id: string, input: FaresInput) => authed<{ route: AdminRoute }>('PUT', `/admin/routes/${id}/fares`, input),
+    },
     restore: refresh,
-    register: async (input: RegisterInput) => accept(await send<AuthResponse>('POST', '/register', input)),
-    login: async (input: LoginInput) => accept(await send<AuthResponse>('POST', '/login', input)),
+    register: async (input: RegisterInput) => accept(await send<AuthResponse>('POST', '/auth/register', input)),
+    login: async (input: LoginInput) => accept(await send<AuthResponse>('POST', '/auth/login', input)),
     verify: async (channel: Channel, code: string) =>
-      (await authed<{ user: PublicUser }>('POST', '/verify', { channel, code })).user,
-    resend: (channel: Channel) => authed<void>('POST', '/resend', { channel }),
+      (await authed<{ user: PublicUser }>('POST', '/auth/verify', { channel, code })).user,
+    resend: (channel: Channel) => authed<void>('POST', '/auth/resend', { channel }),
     async logout() {
-      await send<void>('POST', '/logout', { refreshToken: await tokenStore?.get() });
+      await send<void>('POST', '/auth/logout', { refreshToken: await tokenStore?.get() });
       accessToken = null;
       await tokenStore?.set(null);
     },

@@ -1,9 +1,10 @@
 import type { PublicUser } from '@gbemi/validation';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from './api';
 import './index.css';
+import { Admin } from './pages/Admin';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Verify } from './pages/Verify';
@@ -32,9 +33,16 @@ function App() {
   }
   if (!user.emailVerified || !user.phoneVerified) return <Verify user={user} onUser={setUser} />;
 
-  return (
+  const isAdmin = user.roles.includes('PLATFORM_ADMIN');
+
+  const home = (
     <Card title={`Welcome, ${user.fullName}`}>
       <p className="mb-4">Your email and phone are verified.</p>
+      {isAdmin && (
+        <p className="mb-4">
+          <Link className="text-emerald-700 underline" to="/admin">Manage routes and fares</Link>
+        </p>
+      )}
       <button
         className="rounded-lg border border-stone-300 px-4 py-2"
         onClick={() => api.logout().then(() => { setUser(null); navigate('/login'); }, (e: Error) => setError(e.message))}
@@ -42,6 +50,13 @@ function App() {
         Sign out
       </button>
     </Card>
+  );
+
+  return (
+    <Routes>
+      {isAdmin && <Route path="/admin" element={<Admin />} />}
+      <Route path="*" element={home} />
+    </Routes>
   );
 }
 
