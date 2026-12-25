@@ -7,6 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "grant-role": "tsx scripts/grant-role.ts",
+    "db:check": "tsx scripts/check-db.ts",
     "test": "vitest run",
     "typecheck": "tsc -p ."
   },

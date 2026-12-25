@@ -9,3 +9,4 @@ packages/database/src/generated/
 apps/mobile/android/
 apps/mobile/ios/
 *.log
+.neon

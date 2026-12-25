@@ -13,13 +13,18 @@ Interstate ride-sharing for Nigeria.
 
 ## First run
 
-You need Node 22 or newer and a free [Neon](https://neon.com) database.
+You need Node 22 or newer.
 
 ```bash
 npm install
-cp .env.example .env      # then fill it in
-npm run db:generate
+cp .env.example .env      # then fill in JWT_SECRET and OTP_SECRET
+npm i -g neon@latest
+neon login
+neon init -y --org-id org-still-queen-45284508 --project-id proud-thunder-79241579 --branch production --services postgres
+neon deploy               # adds DATABASE_URL and DATABASE_URL_UNPOOLED to .env
+npm run build
 npm run db:deploy         # creates the tables
+npm run db:check
 npm run dev               # API on :4000, website on :5173
 ```
 

@@ -2,9 +2,12 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
+/** `neon env pull` writes to .env.local, or to .env if that exists. The first file to set a value wins. */
 export function loadEnvFile() {
-  const file = fileURLToPath(new URL('../../../.env', import.meta.url));
-  if (existsSync(file)) process.loadEnvFile(file);
+  for (const name of ['.env.local', '.env']) {
+    const file = fileURLToPath(new URL(`../../../${name}`, import.meta.url));
+    if (existsSync(file)) process.loadEnvFile(file);
+  }
 }
 
 const schema = z.object({
