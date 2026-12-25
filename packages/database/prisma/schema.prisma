@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  PASSENGER
+  DRIVER
+  FLEET_OWNER
+  FLEET_MANAGER
+  VERIFICATION_OFFICER
+  SUPPORT_AGENT
+  FINANCE_ADMIN
+  PLATFORM_ADMIN
+}
+
+enum OtpChannel {
+  EMAIL
+  PHONE
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  fullName        String
+  email           String    @unique
+  phone           String    @unique
+  passwordHash    String
+  emailVerifiedAt DateTime? @db.Timestamptz
+  phoneVerifiedAt DateTime? @db.Timestamptz
+  createdAt       DateTime  @default(now()) @db.Timestamptz
+  updatedAt       DateTime  @updatedAt @db.Timestamptz
+
+  roles    RoleAssignment[]
+  sessions Session[]
+  otpCodes OtpCode[]
+}
+
+model RoleAssignment {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  role   Role
+  /// Empty for a platform-wide role, otherwise e.g. a fleet id
+  scopeId   String   @default("")
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role, scopeId])
+}
+
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  /// All sessions rotated from one sign-in share a family
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  userAgent String?
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  expiresAt DateTime  @db.Timestamptz
+  revokedAt DateTime? @db.Timestamptz
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model OtpCode {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @db.Uuid
+  channel    OtpChannel
+  codeHash   String
+  attempts   Int        @default(0)
+  createdAt  DateTime   @default(now()) @db.Timestamptz
+  expiresAt  DateTime   @db.Timestamptz
+  consumedAt DateTime?  @db.Timestamptz
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, channel, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actor     String
+  action    String
+  targetId  String?
+  detail    Json?
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([createdAt])
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@gbemi/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "grant-role": "tsx scripts/grant-role.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@gbemi/database": "*",
+    "@gbemi/validation": "*",
+    "argon2": "^0.45.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^5.2.0",
+    "express-rate-limit": "^8.7.0",
+    "helmet": "^9.0.0",
+    "jose": "^6.3.0",
+    "tsx": "^4.23.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.9",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.0.0",
+    "@types/supertest": "^6.0.3",
+    "supertest": "^7.3.0",
+    "vitest": "^5.1.0"
+  }
+}

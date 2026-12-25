@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Gbèmí",
+    "slug": "gbemi",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": { "package": "com.gbemi.app" },
+    "plugins": ["expo-secure-store"]
+  }
+}
