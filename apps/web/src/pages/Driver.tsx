@@ -24,7 +24,7 @@ function Upload({ type, app, onSaved }: { type: DocumentType; app: DriverApplica
   const [file, setFile] = useState<File>();
   const doc = app.documents.find((d) => d.type === type);
   return (
-    <section className="mb-4 rounded-lg border border-stone-300 bg-white p-4">
+    <section className="mb-4 rounded-2xl border border-line bg-panel p-4">
       <h2 className="font-semibold">{documentLabels[type]}</h2>
       <p className="mb-3 text-sm">{doc ? `Uploaded, ${doc.expired ? 'expired on' : 'valid until'} ${doc.expiresOn}` : 'Not uploaded'}</p>
       {app.status !== 'PENDING' && (
@@ -56,15 +56,15 @@ export function Driver() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <Link className="text-sm text-emerald-700 underline" to="/">← Home</Link>
-      <h1 className="my-4 text-2xl font-bold">Drive with Gbèmí</h1>
-      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+      <Link className="text-sm text-sun underline" to="/">← Home</Link>
+      <h1 className="my-4 font-display text-3xl font-medium">Drive with Gbèmí</h1>
+      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
       {app === undefined ? (
         <p>Loading…</p>
       ) : (
         <>
           {app && (
-            <p role="status" className="mb-4 rounded-lg bg-stone-200 p-3 text-sm">
+            <p role="status" className="mb-4 rounded-2xl bg-panel p-3 text-sm">
               {statusText[app.status]} {app.reviewNote}
             </p>
           )}

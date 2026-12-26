@@ -1,7 +1,7 @@
 import type { PublicUser } from '@gbemi/validation';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { api } from './api';
 import './index.css';
 import { Admin } from './pages/Admin';
@@ -10,6 +10,8 @@ import { Bookings } from './pages/Bookings';
 import { Rides } from './pages/Rides';
 import { Trips } from './pages/Trips';
 import { Reviews } from './pages/Reviews';
+import { Home } from './pages/Home';
+import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Verify } from './pages/Verify';
@@ -32,7 +34,8 @@ function App() {
       <Routes>
         <Route path="/login" element={<Login onUser={setUser} />} />
         <Route path="/register" element={<Register onUser={setUser} />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
   }
@@ -42,39 +45,15 @@ function App() {
 
   const canReview = isAdmin || user.roles.includes('VERIFICATION_OFFICER');
 
-  const home = (
-    <Card title={`Welcome, ${user.fullName}`}>
-      <p className="mb-4">Your email and phone are verified.</p>
-      <p className="mb-4">
-        <Link className="text-emerald-700 underline" to="/rides">Find a ride</Link>
-      </p>
-      <p className="mb-4">
-        <Link className="text-emerald-700 underline" to="/bookings">My bookings</Link>
-      </p>
-      <p className="mb-4">
-        <Link className="text-emerald-700 underline" to="/drive">Drive with Gbèmí</Link>
-      </p>
-      <p className="mb-4">
-        <Link className="text-emerald-700 underline" to="/trips">My trips (drivers)</Link>
-      </p>
-      {canReview && (
-        <p className="mb-4">
-          <Link className="text-emerald-700 underline" to="/reviews">Review drivers</Link>
-        </p>
-      )}
-      {isAdmin && (
-        <p className="mb-4">
-          <Link className="text-emerald-700 underline" to="/admin">Manage routes and fares</Link>
-        </p>
-      )}
-      <button
-        className="rounded-lg border border-stone-300 px-4 py-2"
-        onClick={() => api.logout().then(() => { setUser(null); navigate('/login'); }, (e: Error) => setError(e.message))}
-      >
-        Sign out
-      </button>
-    </Card>
-  );
+  const signOut = () =>
+    api.logout().then(
+      () => {
+        setUser(null);
+        navigate('/');
+      },
+      (e: Error) => setError(e.message),
+    );
+  const home = <Home user={user} onSignOut={signOut} />;
 
   return (
     <Routes>

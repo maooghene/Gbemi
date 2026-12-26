@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Field, Form } from '../ui';
 
-const select = 'mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base';
+const select = 'input';
 
 export function Rides() {
   const [places, setPlaces] = useState<Place[]>([]);
@@ -31,8 +31,8 @@ export function Rides() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <Link className="text-sm text-emerald-700 underline" to="/">← Home</Link>
-      <h1 className="my-4 text-2xl font-bold">Find a ride</h1>
+      <Link className="text-sm text-sun underline" to="/">← Home</Link>
+      <h1 className="my-4 font-display text-3xl font-medium">Find a ride</h1>
       <Form
         submit="Search"
         action={async (d) => {
@@ -55,14 +55,14 @@ export function Rides() {
         <Field label="Date" name="date" type="date" defaultValue={nigeriaTomorrow()} />
         <Field label="Seats" name="seats" type="number" min={1} max={6} defaultValue={1} />
       </Form>
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
       {rides?.length === 0 && <p className="mt-6">No rides found for that day.</p>}
       {rides?.map((r) => (
-        <article key={r.tripId} className="mt-4 rounded-lg border border-stone-300 bg-white p-4 text-sm">
+        <article key={r.tripId} className="mt-4 rounded-2xl border border-line bg-panel p-4 text-sm">
           <p className="text-lg font-bold">₦{r.price.toLocaleString('en')} a seat</p>
           <p>{r.from} → {r.to}, {nigeriaTime(r.boardsAt)}</p>
           <p>{r.driverName} · {r.vehicle} · {r.seatsLeft} seats left</p>
-          <button className="mt-3 rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white disabled:opacity-60" disabled={busy || seats > r.seatsLeft} onClick={() => book(r)}>
+          <button className="mt-3 rounded-2xl bg-sun px-4 py-2 font-semibold text-night disabled:opacity-60" disabled={busy || seats > r.seatsLeft} onClick={() => book(r)}>
             Hold {seats} {seats === 1 ? 'seat' : 'seats'}
           </button>
         </article>

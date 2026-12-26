@@ -1,8 +1,9 @@
 import { nigeriaTime, nigeriaTomorrow, type Place, type Ride } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from './api';
-import { Field, Screen, Submit, TextButton } from './ui';
+import { colors, Text } from './theme';
+import { Card, Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
 export function Rides({ onBack, onHeld }: { onBack: () => void; onHeld: () => void }) {
@@ -48,7 +49,7 @@ export function Rides({ onBack, onHeld }: { onBack: () => void; onHeld: () => vo
     <Screen key="search" title="Find a ride">
       {error ? (
         <View>
-          <Text style={{ color: '#b91c1c' }}>{error}</Text>
+          <Text style={{ color: colors.danger }}>{error}</Text>
           <TextButton title="Try again" onPress={load} />
         </View>
       ) : null}
@@ -65,9 +66,10 @@ export function Rides({ onBack, onHeld }: { onBack: () => void; onHeld: () => vo
           }}
         />
       </View>
+      <View style={{ height: 16 }} />
       {rides?.length === 0 ? <Text style={{ marginTop: 16 }}>No rides found for that day.</Text> : null}
       {rides?.map((r) => (
-        <View key={r.tripId} style={{ marginTop: 24, gap: 4 }}>
+        <Card key={r.tripId}>
           <Text style={{ fontSize: 18, fontWeight: '700' }}>₦{r.price.toLocaleString('en')} a seat</Text>
           <Text>{r.from} → {r.to}, {nigeriaTime(r.boardsAt)}</Text>
           <Text>{r.driverName} · {r.vehicle} · {r.seatsLeft} seats left</Text>
@@ -79,7 +81,7 @@ export function Rides({ onBack, onHeld }: { onBack: () => void; onHeld: () => vo
               onHeld();
             }}
           />
-        </View>
+        </Card>
       ))}
       <TextButton title="Back to home" onPress={onBack} />
     </Screen>

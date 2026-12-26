@@ -17,7 +17,7 @@ function RouteFields({ route }: { route?: AdminRoute }) {
           required
           rows={5}
           defaultValue={route?.stops.map((s) => s.name).join('\n')}
-          className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base"
+          className="input"
         />
       </label>
       <label className="mb-4 flex items-center gap-2 text-sm">
@@ -60,7 +60,7 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: () => Promise<v
           defaultValue={current(from.locationId, to.locationId)}
         />
       ))}
-      {saved && <p role="status" className="mb-3 text-sm text-emerald-700">Fares saved.</p>}
+      {saved && <p role="status" className="mb-3 text-sm text-sun">Fares saved.</p>}
     </Form>
   );
 }
@@ -73,7 +73,7 @@ function Rules() {
   }, []);
   if (!rules) return null;
   return (
-    <details className="mb-6 rounded-lg border border-stone-300 bg-white p-4">
+    <details className="mb-6 rounded-2xl border border-line bg-panel p-4">
       <summary className="cursor-pointer font-semibold">Fare and booking rules</summary>
       <div className="mt-4">
         <Form
@@ -113,18 +113,18 @@ export function Admin() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <Link className="text-sm text-emerald-700 underline" to="/">← Home</Link>
-      <h1 className="my-4 text-2xl font-bold">Routes and fares</h1>
+      <Link className="text-sm text-sun underline" to="/">← Home</Link>
+      <h1 className="my-4 font-display text-3xl font-medium">Routes and fares</h1>
       <p className="mb-6 text-sm">A route runs one way. Add the return journey as a separate route.</p>
-      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
 
       <Rules />
 
       {routes?.map((route) => (
-        <details key={route.id} className="mb-3 rounded-lg border border-stone-300 bg-white p-4">
+        <details key={route.id} className="mb-3 rounded-2xl border border-line bg-panel p-4">
           <summary className="cursor-pointer font-semibold">
             {route.name}
-            <span className="ml-2 text-sm font-normal text-stone-500">
+            <span className="ml-2 text-sm font-normal text-muted">
               {route.stops.length} stops{route.active ? '' : ', inactive'}
             </span>
           </summary>

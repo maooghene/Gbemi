@@ -11,7 +11,7 @@ export function Login({ onUser }: { onUser: (user: PublicUser) => void }) {
         <Field label="Password" name="password" type="password" autoComplete="current-password" />
       </Form>
       <p className="mt-4 text-sm">
-        New here? <Link className="text-emerald-700 underline" to="/register">Create an account</Link>
+        New here? <Link className="text-sun underline" to="/register">Create an account</Link>
       </p>
     </Card>
   );

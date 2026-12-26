@@ -4,12 +4,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type ScrollViewInstance,
   type TextInputProps,
 } from 'react-native';
+import { colors, display, Text } from './theme';
 
 const Reveal = createContext<() => void>(() => {});
 
@@ -58,7 +58,10 @@ export function Screen({ title, children }: { title: string; children?: ReactNod
           offset.current = event.nativeEvent.contentOffset.y;
         }}
       >
-        <Text style={styles.brand}>Gbèmí</Text>
+        <View style={styles.brandRow}>
+          <View style={styles.dot} />
+          <Text style={styles.brand}>Gbèmí</Text>
+        </View>
         <Text style={styles.title}>{title}</Text>
         {children}
       </ScrollView>
@@ -71,7 +74,7 @@ export function Field({ label, ...input }: { label: string } & TextInputProps) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} autoCapitalize="none" accessibilityLabel={label} {...input} onFocus={reveal} />
+      <TextInput style={styles.input} placeholderTextColor={colors.muted} selectionColor={colors.sun} keyboardAppearance="dark" autoCapitalize="none" accessibilityLabel={label} {...input} onFocus={reveal} />
     </View>
   );
 }
@@ -105,23 +108,48 @@ export function Submit({ title, action }: { title: string; action: () => Promise
 
 export function TextButton({ title, onPress }: { title: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button">
-      <Text style={styles.link}>{title}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.quiet, pressed && styles.busy]}>
+      <Text style={styles.quietText}>{title}</Text>
     </Pressable>
   );
 }
 
+/** A large choice on the home screen. */
+export function Tile({ title, text, onPress }: { title: string; text: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.tile, pressed && styles.busy]}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.tileTitle}>{title}</Text>
+        <Text style={styles.muted}>{text}</Text>
+      </View>
+      <Text style={styles.arrow}>→</Text>
+    </Pressable>
+  );
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return <View style={styles.card}>{children}</View>;
+}
+
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: '#fafaf9' },
-  screen: { flexGrow: 1, padding: 24, paddingTop: 72, backgroundColor: '#fafaf9' },
-  brand: { color: '#047857', fontWeight: '600' },
-  title: { fontSize: 24, fontWeight: '700', marginBottom: 24, color: '#1c1917' },
+  fill: { flex: 1, backgroundColor: colors.night },
+  screen: { flexGrow: 1, padding: 20, paddingTop: 60, backgroundColor: colors.night },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24 },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.sun },
+  brand: { fontFamily: display, fontSize: 22, lineHeight: 30 },
+  title: { fontFamily: display, fontSize: 32, lineHeight: 40, marginBottom: 20 },
   field: { marginBottom: 16 },
-  label: { marginBottom: 4, fontWeight: '500', color: '#1c1917' },
-  input: { borderWidth: 1, borderColor: '#d6d3d1', borderRadius: 8, padding: 12, fontSize: 16, backgroundColor: '#fff', color: '#1c1917' },
-  button: { backgroundColor: '#047857', borderRadius: 8, padding: 14, alignItems: 'center' },
+  label: { marginBottom: 6, color: colors.muted, fontSize: 14 },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, fontSize: 16, backgroundColor: colors.panel, color: colors.cream },
+  button: { backgroundColor: colors.sun, borderRadius: 999, padding: 15, alignItems: 'center' },
   busy: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-  error: { color: '#b91c1c', marginBottom: 12 },
-  link: { color: '#047857', marginTop: 16, textDecorationLine: 'underline' },
+  buttonText: { color: colors.night, fontWeight: '700', fontSize: 16 },
+  error: { color: colors.danger, marginBottom: 12 },
+  quiet: { marginTop: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center' },
+  quietText: { color: colors.sun, fontWeight: '600' },
+  tile: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
+  tileTitle: { fontWeight: '700', fontSize: 16 },
+  muted: { color: colors.muted, fontSize: 14 },
+  arrow: { color: colors.sun, fontSize: 20 },
+  card: { marginBottom: 16, gap: 6, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
 });

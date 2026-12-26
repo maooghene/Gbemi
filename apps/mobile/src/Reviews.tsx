@@ -1,7 +1,8 @@
 import { documentLabels, documentTypes, type DocumentType, type ReviewItem } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { api } from './api';
+import { colors, Text } from './theme';
 import { Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
@@ -55,7 +56,7 @@ export function Reviews({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen key={open?.userId ?? 'list'} title={open?.fullName ?? 'Driver reviews'}>
-      {error ? <Text style={{ color: '#b91c1c' }}>{error}</Text> : null}
+      {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
       {open ? (
         <Application item={open} onDone={load} />
       ) : (

@@ -1,8 +1,9 @@
 import { fareLimits, nigeriaTime, nigeriaTomorrow, type TripOptions, type TripSummary } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { api } from './api';
-import { Field, Screen, Submit, TextButton } from './ui';
+import { colors, Text } from './theme';
+import { Card, Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
 type Route = TripOptions['routes'][number];
@@ -118,11 +119,11 @@ export function Trips({ onBack }: { onBack: () => void }) {
   }
   return (
     <Screen key="list" title="My trips">
-      {error ? <Text style={{ color: '#b91c1c' }}>{error}. Only approved drivers can publish trips.</Text> : null}
+      {error ? <Text style={{ color: colors.danger }}>{error}. Only approved drivers can publish trips.</Text> : null}
       {!trips && !error ? <Text>Loading…</Text> : null}
       {trips?.length === 0 ? <Text>No upcoming trips.</Text> : null}
       {trips?.map((t) => (
-        <View key={t.id} style={{ marginBottom: 20 }}>
+        <Card key={t.id}>
           <Text style={{ fontWeight: '700', fontSize: 16 }}>{t.routeName}</Text>
           <Text>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'CANCELLED' ? ' · CANCELLED' : ''}</Text>
           <Text>{t.stops.map((s) => s.name).join(' → ')}</Text>
@@ -135,7 +136,7 @@ export function Trips({ onBack }: { onBack: () => void }) {
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() ? (
             <TextButton title="Cancel trip" onPress={() => cancel(t.id)} />
           ) : null}
-        </View>
+        </Card>
       ))}
       {options ? <TextButton title="+ Publish a trip" onPress={() => setOpen('')} /> : null}
       <TextButton title="Back to home" onPress={onBack} />

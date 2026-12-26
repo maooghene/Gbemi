@@ -1,8 +1,9 @@
 import { documentLabels, documentTypes, MAX_DOCUMENT_BYTES, type DocumentType, type DriverApplication } from '@gbemi/validation';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { api } from './api';
+import { colors, Text } from './theme';
 import { Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
@@ -85,7 +86,7 @@ export function Driver({ onBack }: { onBack: () => void }) {
     <Screen title="Drive with Gbèmí">
       {error ? (
         <View>
-          <Text style={{ color: '#b91c1c' }}>{error}</Text>
+          <Text style={{ color: colors.danger }}>{error}</Text>
           <TextButton title="Try again" onPress={load} />
         </View>
       ) : null}

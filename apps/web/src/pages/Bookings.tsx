@@ -42,12 +42,12 @@ export function Bookings() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <Link className="text-sm text-emerald-700 underline" to="/">← Home</Link>
-      <h1 className="my-4 text-2xl font-bold">My bookings</h1>
-      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+      <Link className="text-sm text-sun underline" to="/">← Home</Link>
+      <h1 className="my-4 font-display text-3xl font-medium">My bookings</h1>
+      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
       {bookings?.length === 0 && <p>No bookings yet.</p>}
       {bookings?.map((b) => (
-        <article key={b.id} className="mb-4 rounded-lg border border-stone-300 bg-white p-4 text-sm">
+        <article key={b.id} className="mb-4 rounded-2xl border border-line bg-panel p-4 text-sm">
           <h2 className="text-base font-semibold">{title[b.status]}{b.tripCancelled ? ' (driver cancelled the trip)' : ''}</h2>
           <p>{b.from} → {b.to}, {nigeriaTime(b.boardsAt)}, {b.seats} {b.seats === 1 ? 'seat' : 'seats'}</p>
           <p>Fare {naira(b.fare)}: booking fee {naira(b.fee)}, pay the driver {naira(b.balance)}</p>
@@ -58,13 +58,13 @@ export function Bookings() {
           {b.status === 'HELD' && (
             <>
               <p className="mt-2">Pay before {nigeriaTime(b.holdExpiresAt)} or the seat is released.</p>
-              <button className="mt-2 mr-4 rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white disabled:opacity-60" disabled={busy} onClick={() => run(() => api.bookings.pay(b.id))}>
+              <button className="mt-2 mr-4 rounded-2xl bg-sun px-4 py-2 font-semibold text-night disabled:opacity-60" disabled={busy} onClick={() => run(() => api.bookings.pay(b.id))}>
                 Pretend to pay {naira(b.fee)} (test)
               </button>
             </>
           )}
           {b.canCancel && (
-            <button className="mt-2 text-red-700 underline" disabled={busy} onClick={() => cancel(b)}>Cancel booking</button>
+            <button className="mt-2 text-danger underline" disabled={busy} onClick={() => cancel(b)}>Cancel booking</button>
           )}
         </article>
       ))}

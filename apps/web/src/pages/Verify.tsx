@@ -22,7 +22,7 @@ export function Verify({ user, onUser }: { user: PublicUser; onUser: (user: Publ
       <Form key={channel} submit="Verify" action={async (d) => { onUser(await api.verify(channel, d.code!)); setNote(''); }}>
         <Field label="Code" name="code" inputMode="numeric" pattern="\d{6}" maxLength={6} autoComplete="one-time-code" />
       </Form>
-      <button className="mt-4 text-sm text-emerald-700 underline" onClick={resend}>Send a new code</button>
+      <button className="mt-4 text-sm text-sun underline" onClick={resend}>Send a new code</button>
       {note && <p className="mt-2 text-sm">{note}</p>}
     </Card>
   );

@@ -1,8 +1,9 @@
 import { nigeriaTime, type BookingView } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { api } from './api';
-import { Screen, Submit, TextButton } from './ui';
+import { colors, Text } from './theme';
+import { Card, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
 const naira = (n: number) => `₦${n.toLocaleString('en')}`;
@@ -40,11 +41,11 @@ export function Bookings({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen title="My bookings">
-      {error ? <Text style={{ color: '#b91c1c' }}>{error}</Text> : null}
+      {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
       {!bookings && !error ? <Text>Loading…</Text> : null}
       {bookings?.length === 0 ? <Text>No bookings yet.</Text> : null}
       {bookings?.map((b) => (
-        <View key={b.id} style={{ marginBottom: 28, gap: 4 }}>
+        <Card key={b.id}>
           <Text style={{ fontWeight: '700', fontSize: 16 }}>{title[b.status]}{b.tripCancelled ? ' (driver cancelled the trip)' : ''}</Text>
           <Text>{b.from} → {b.to}, {nigeriaTime(b.boardsAt)}, {b.seats} seat(s)</Text>
           <Text>Fare {naira(b.fare)}: booking fee {naira(b.fee)}, pay the driver {naira(b.balance)}</Text>
@@ -65,7 +66,7 @@ export function Bookings({ onBack }: { onBack: () => void }) {
             </View>
           ) : null}
           {b.canCancel ? <TextButton title="Cancel booking" onPress={() => cancel(b)} /> : null}
-        </View>
+        </Card>
       ))}
       <TextButton title="Refresh" onPress={load} />
       <TextButton title="Back to home" onPress={onBack} />

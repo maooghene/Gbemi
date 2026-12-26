@@ -1,24 +1,42 @@
 import type { Channel, PublicUser } from '@gbemi/validation';
+import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { Text } from 'react-native';
+
 import { Admin } from './Admin';
 import { api } from './api';
+import { colors, display, Text } from './theme';
 import { Driver } from './Driver';
 import { Bookings } from './Bookings';
 import { Rides } from './Rides';
 import { Trips } from './Trips';
 import { Reviews } from './Reviews';
-import { Field, Screen, Submit, TextButton } from './ui';
+import { Card, Field, Screen, Submit, TextButton, Tile } from './ui';
+import { RoadMap } from './RoadMap';
 
 type OnUser = (user: PublicUser | null) => void;
 
 function SignIn({ onUser }: { onUser: OnUser }) {
+  const [started, setStarted] = useState(false);
   const [creating, setCreating] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+
+  if (!started) {
+    return (
+      <Screen title="Your seat is waiting on the road ahead.">
+        <RoadMap />
+        <Text style={{ color: colors.muted, marginTop: 12, marginBottom: 24 }}>
+          Gbèmí matches travellers with drivers going the same way, between cities.
+        </Text>
+        <Submit title="Get started" action={async () => { setCreating(true); setStarted(true); }} />
+        <TextButton title="I have an account" onPress={() => setStarted(true)} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen title={creating ? 'Create your account' : 'Sign in'}>
@@ -66,6 +84,8 @@ export default function App() {
   const [error, setError] = useState('');
   const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'trips' | 'reviews' | 'rides' | 'bookings'>('home');
   const goHome = useCallback(() => setPage('home'), []);
+  // If the font cannot load, the system font is used.
+  const [fontsReady, fontError] = useFonts({ [display]: Fraunces_600SemiBold });
 
   const restore = useCallback(() => {
     setError('');
@@ -91,25 +111,31 @@ export default function App() {
   else if (page === 'bookings') screen = <Bookings onBack={goHome} />;
   else if (page === 'reviews') screen = <Reviews onBack={goHome} />;
   else {
+    const isAdmin = user.roles.includes('PLATFORM_ADMIN');
     screen = (
-      <Screen title={`Welcome, ${user.fullName}`}>
-        <Text>Your email and phone are verified.</Text>
-        <TextButton title="Find a ride" onPress={() => setPage('rides')} />
-        <TextButton title="My bookings" onPress={() => setPage('bookings')} />
-        <TextButton title="Drive with Gbèmí" onPress={() => setPage('drive')} />
-        <TextButton title="My trips (drivers)" onPress={() => setPage('trips')} />
-        {(user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('VERIFICATION_OFFICER')) && (
-          <TextButton title="Review drivers" onPress={() => setPage('reviews')} />
+      <Screen title="Where are you going?">
+        <Card>
+          <Text style={{ color: colors.muted }}>Welcome, {user.fullName.split(' ')[0]}</Text>
+          <RoadMap />
+          <Submit title="Find a ride" action={async () => setPage('rides')} />
+        </Card>
+        <Tile title="My bookings" text="Your seats and boarding PINs" onPress={() => setPage('bookings')} />
+        <Tile title="Drive with Gbèmí" text="Your vehicle and documents" onPress={() => setPage('drive')} />
+        <Tile title="My trips (drivers)" text="Publish trips and see passengers" onPress={() => setPage('trips')} />
+        {(isAdmin || user.roles.includes('VERIFICATION_OFFICER')) && (
+          <Tile title="Review drivers" text="Applications waiting for you" onPress={() => setPage('reviews')} />
         )}
-        {user.roles.includes('PLATFORM_ADMIN') && <TextButton title="Manage routes and fares" onPress={() => setPage('admin')} />}
-        <Submit title="Sign out" action={async () => { await api.logout(); setPage('home'); setUser(null); }} />
+        {isAdmin && <Tile title="Manage routes and fares" text="Routes, prices and booking rules" onPress={() => setPage('admin')} />}
+        <TextButton title="Sign out" onPress={() => api.logout().then(() => { setPage('home'); setUser(null); }, (e: Error) => setError(e.message))} />
       </Screen>
     );
   }
 
+  if (!fontsReady && !fontError) return null;
+
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       {screen}
     </>
   );

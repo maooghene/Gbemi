@@ -13,7 +13,7 @@ function Publish({ options, onPublished }: { options: TripOptions; onPublished: 
     <>
       <label className="mb-4 block text-sm font-medium">
         Route
-        <select className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-base" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
+        <select className="input" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
           {options.routes.map((r) => (
             <option key={r.id} value={r.id}>{r.name}</option>
           ))}
@@ -97,15 +97,15 @@ export function Trips() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8">
-      <Link className="text-sm text-emerald-700 underline" to="/">← Home</Link>
-      <h1 className="my-4 text-2xl font-bold">My trips</h1>
-      {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}. Only approved drivers can publish trips.</p>}
+      <Link className="text-sm text-sun underline" to="/">← Home</Link>
+      <h1 className="my-4 font-display text-3xl font-medium">My trips</h1>
+      {error && <p role="alert" className="mb-4 text-sm text-danger">{error}. Only approved drivers can publish trips.</p>}
       {trips?.length === 0 && <p className="mb-4 text-sm">No upcoming trips.</p>}
       {trips?.map((t) => (
-        <article key={t.id} className="mb-3 rounded-lg border border-stone-300 bg-white p-4 text-sm">
+        <article key={t.id} className="mb-3 rounded-2xl border border-line bg-panel p-4 text-sm">
           <h2 className="text-base font-semibold">{t.routeName}</h2>
           <p>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'CANCELLED' ? ' · CANCELLED' : ''}</p>
-          <p className="text-stone-500">{t.stops.map((s) => s.name).join(' → ')}</p>
+          <p className="text-muted">{t.stops.map((s) => s.name).join(' → ')}</p>
           {t.fares.map((f) => (
             <p key={`${f.fromPosition}-${f.toPosition}`}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount.toLocaleString('en')}</p>
           ))}
@@ -118,7 +118,7 @@ export function Trips() {
             </div>
           )}
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() && (
-            <button className="mt-2 text-red-700 underline" onClick={() => cancel(t.id)}>Cancel trip</button>
+            <button className="mt-2 text-danger underline" onClick={() => cancel(t.id)}>Cancel trip</button>
           )}
         </article>
       ))}

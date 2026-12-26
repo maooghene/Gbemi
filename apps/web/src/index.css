@@ -1,5 +1,34 @@
 @import 'tailwindcss';
 
+@theme {
+  --color-night: #07130f;
+  --color-panel: #0f211b;
+  --color-line: #24392f;
+  --color-cream: #f6f1e4;
+  --color-muted: #9db1a6;
+  --color-sun: #ffb53d;
+  --color-danger: #ff8a7a;
+  --color-road: #4c6158;
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
 body {
-  @apply bg-stone-50 text-stone-900;
+  @apply bg-night text-cream font-sans antialiased;
+}
+
+@layer components {
+  .input {
+    @apply mt-1 w-full rounded-xl border border-line bg-night px-3.5 py-2.5 text-base text-cream outline-none focus:border-sun;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center rounded-full bg-sun px-5 py-2.5 font-bold text-night transition hover:brightness-110 disabled:opacity-60;
+  }
+  .btn-quiet {
+    @apply inline-flex items-center justify-center rounded-full border border-line px-5 py-2.5 font-medium text-cream transition hover:border-sun;
+  }
 }

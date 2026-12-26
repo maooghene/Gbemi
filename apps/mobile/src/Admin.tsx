@@ -1,7 +1,8 @@
 import { ruleFields, type AdminRoute, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Switch, Text, View } from 'react-native';
+import { BackHandler, Switch, View } from 'react-native';
 import { api } from './api';
+import { colors, Text } from './theme';
 import { Field, Screen, Submit, TextButton } from './ui';
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -173,7 +174,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
       <Text>A route runs one way. Add the return journey as a separate route.</Text>
       {error ? (
         <View>
-          <Text style={{ color: '#b91c1c', marginTop: 12 }}>{error}</Text>
+          <Text style={{ color: colors.danger, marginTop: 12 }}>{error}</Text>
           <TextButton title="Try again" onPress={load} />
         </View>
       ) : null}

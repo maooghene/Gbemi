@@ -18,7 +18,7 @@ export function Register({ onUser }: { onUser: (user: PublicUser) => void }) {
         <Field label="Password (10 characters or more)" name="password" type="password" autoComplete="new-password" minLength={10} />
       </Form>
       <p className="mt-4 text-sm">
-        Have an account? <Link className="text-emerald-700 underline" to="/login">Sign in</Link>
+        Have an account? <Link className="text-sun underline" to="/login">Sign in</Link>
       </p>
     </Card>
   );
