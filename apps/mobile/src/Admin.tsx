@@ -1,4 +1,4 @@
-import type { AdminRoute } from '@gbemi/validation';
+import { ruleFields, type AdminRoute, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, Switch, Text, View } from 'react-native';
 import { api } from './api';
@@ -86,31 +86,34 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: (route: AdminRo
 
 const heading = { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 12 } as const;
 
-function FareRule() {
-  const [band, setBand] = useState<string>();
+function Rules() {
+  const [values, setValues] = useState<Record<string, string>>();
   const [saved, setSaved] = useState(false);
   useEffect(() => {
-    api.admin.settings().then((s) => setBand(String(s.fareBandPercent)), () => {});
+    api.admin.settings().then((s) => setValues(Object.fromEntries(ruleFields.map((f) => [f.key, String(s[f.key])]))), () => {});
   }, []);
-  if (band === undefined) return null;
+  if (!values) return null;
   return (
-    <View style={{ marginTop: 24 }}>
-      <Field
-        label="How far drivers may move from a suggested fare (%)"
-        value={band}
-        onChangeText={(v) => { setSaved(false); setBand(v); }}
-        keyboardType="number-pad"
-        maxLength={2}
-      />
+    <View style={{ marginTop: 32 }}>
+      <Text style={heading}>Fare and booking rules</Text>
+      {ruleFields.map((f) => (
+        <Field
+          key={f.key}
+          label={f.label}
+          value={values[f.key]}
+          onChangeText={(v) => { setSaved(false); setValues({ ...values, [f.key]: v }); }}
+          keyboardType="number-pad"
+        />
+      ))}
       <Submit
-        title="Save rule"
+        title="Save rules"
         action={async () => {
-          if (!band) throw new Error('Enter a number from 0 to 90');
-          await api.admin.saveSettings({ fareBandPercent: Number(band) });
+          if (ruleFields.some((f) => !values[f.key])) throw new Error('Fill in every rule');
+          await api.admin.saveSettings(Object.fromEntries(ruleFields.map((f) => [f.key, Number(values[f.key])])) as Settings);
           setSaved(true);
         }}
       />
-      {saved ? <Text>Saved. It applies to trips published from now on.</Text> : null}
+      {saved ? <Text>Saved. It applies to new trips and bookings only.</Text> : null}
     </View>
   );
 }
@@ -180,7 +183,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <TextButton key={r.id} title={`${r.name} (${r.stops.length} stops${r.active ? '' : ', inactive'})`} onPress={() => setOpen(r.id)} />
       ))}
       <TextButton title="+ Add a route" onPress={() => setOpen('new')} />
-      <FareRule />
+      <Rules />
       <TextButton title="Back to home" onPress={onBack} />
     </Screen>
   );

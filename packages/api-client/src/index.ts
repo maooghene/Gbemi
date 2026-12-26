@@ -1,4 +1,4 @@
-import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -94,6 +94,17 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
       upload: async (type: DocumentType, input: DocumentUploadInput) =>
         (await authed<Mine>('PUT', `/driver/documents/${type}`, input)).application,
       submit: async () => (await authed<Mine>('POST', '/driver/submit')).application,
+    },
+    rides: {
+      places: async () => (await authed<{ places: Place[] }>('GET', '/rides/places')).places,
+      search: async (q: RideSearch) =>
+        (await authed<{ rides: Ride[] }>('GET', `/rides?${new URLSearchParams(q).toString()}`)).rides,
+    },
+    bookings: {
+      list: async () => (await authed<{ bookings: BookingView[] }>('GET', '/bookings')).bookings,
+      hold: async (input: HoldInput) => (await authed<{ booking: BookingView }>('POST', '/bookings', input)).booking,
+      pay: async (id: string) => (await authed<{ booking: BookingView }>('POST', `/bookings/${id}/pay`)).booking,
+      cancel: async (id: string) => (await authed<{ booking: BookingView }>('POST', `/bookings/${id}/cancel`)).booking,
     },
     trips: {
       options: async () => (await authed<{ options: TripOptions }>('GET', '/trips/options')).options,

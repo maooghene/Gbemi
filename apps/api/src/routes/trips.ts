@@ -10,6 +10,7 @@ const include = {
   route: true,
   stops: { include: { location: true }, orderBy: { position: 'asc' } },
   fares: { orderBy: [{ fromPosition: 'asc' }, { toPosition: 'desc' }] },
+  bookings: { where: { status: 'CONFIRMED' }, include: { passenger: true }, orderBy: { fromPosition: 'asc' } },
 } satisfies Prisma.TripInclude;
 
 const toSummary = (t: Prisma.TripGetPayload<{ include: typeof include }>): TripSummary => ({
@@ -20,6 +21,14 @@ const toSummary = (t: Prisma.TripGetPayload<{ include: typeof include }>): TripS
   seats: t.seats,
   stops: t.stops.map((s) => ({ name: s.location.name, expectedAt: s.expectedAt?.toISOString() ?? null })),
   fares: t.fares.map((f) => ({ fromPosition: f.fromPosition, toPosition: f.toPosition, amount: f.amountKobo / 100 })),
+  passengers: t.bookings.map((b) => ({
+    name: b.passenger.fullName,
+    phone: b.passenger.phone,
+    seats: b.seats,
+    from: t.stops[b.fromPosition]!.location.name,
+    to: t.stops[b.toPosition]!.location.name,
+    balance: (b.fareKobo - b.feeKobo) / 100,
+  })),
 });
 
 const routeInclude = {
@@ -153,11 +162,21 @@ export function tripRouter(db: Db, { requireAuth, requireRole }: ReturnType<type
 
   router.post('/:id/cancel', async (req, res) => {
     const id = z.uuid('Unknown trip').parse(req.params.id);
-    const moved = await db.trip.updateMany({
-      where: { id, driverId: res.locals.user.id, status: 'SCHEDULED', departsAt: { gt: new Date() } },
-      data: { status: 'CANCELLED' },
+    await db.$transaction(async (tx) => {
+      const moved = await tx.trip.updateMany({
+        where: { id, driverId: res.locals.user.id, status: 'SCHEDULED', departsAt: { gt: new Date() } },
+        data: { status: 'CANCELLED' },
+      });
+      if (moved.count === 0) throw new HttpError(409, 'That trip cannot be cancelled');
+      // When the driver cancels, everyone who paid gets the fee back.
+      const cancelledAt = new Date();
+      await tx.booking.updateMany({
+        where: { tripId: id, status: 'CONFIRMED' },
+        data: { status: 'CANCELLED', cancelledAt, refundDue: true },
+      });
+      await tx.booking.updateMany({ where: { tripId: id, status: 'HELD' }, data: { status: 'CANCELLED', cancelledAt } });
+      await tx.tripLeg.updateMany({ where: { tripId: id }, data: { seatsTaken: 0 } });
     });
-    if (moved.count === 0) throw new HttpError(409, 'That trip cannot be cancelled');
     res.status(204).end();
   });
 

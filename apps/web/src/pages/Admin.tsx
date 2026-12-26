@@ -1,4 +1,4 @@
-import type { AdminRoute } from '@gbemi/validation';
+import { ruleFields, type AdminRoute, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
@@ -65,27 +65,32 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: () => Promise<v
   );
 }
 
-function FareRule() {
-  const [band, setBand] = useState<number>();
+function Rules() {
+  const [rules, setRules] = useState<Settings>();
   const [saved, setSaved] = useState(false);
   useEffect(() => {
-    api.admin.settings().then((s) => setBand(s.fareBandPercent), () => {});
+    api.admin.settings().then(setRules, () => {});
   }, []);
-  if (band === undefined) return null;
+  if (!rules) return null;
   return (
-    <section className="mb-6 rounded-lg border border-stone-300 bg-white p-4">
-      <Form
-        submit="Save rule"
-        action={async (d) => {
-          setSaved(false);
-          await api.admin.saveSettings({ fareBandPercent: Number(d.band) });
-          setSaved(true);
-        }}
-      >
-        <Field label="How far drivers may move from a suggested fare (%)" name="band" type="number" min={0} max={90} defaultValue={band} />
-      </Form>
-      {saved && <p role="status" className="mt-2 text-sm">Saved. It applies to trips published from now on.</p>}
-    </section>
+    <details className="mb-6 rounded-lg border border-stone-300 bg-white p-4">
+      <summary className="cursor-pointer font-semibold">Fare and booking rules</summary>
+      <div className="mt-4">
+        <Form
+          submit="Save rules"
+          action={async (d) => {
+            setSaved(false);
+            await api.admin.saveSettings(Object.fromEntries(ruleFields.map((f) => [f.key, Number(d[f.key])])) as Settings);
+            setSaved(true);
+          }}
+        >
+          {ruleFields.map((f) => (
+            <Field key={f.key} label={f.label} name={f.key} type="number" min={f.min} max={f.max} defaultValue={rules[f.key]} />
+          ))}
+        </Form>
+        {saved && <p role="status" className="mt-2 text-sm">Saved. It applies to new trips and bookings only.</p>}
+      </div>
+    </details>
   );
 }
 
@@ -113,7 +118,7 @@ export function Admin() {
       <p className="mb-6 text-sm">A route runs one way. Add the return journey as a separate route.</p>
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
 
-      <FareRule />
+      <Rules />
 
       {routes?.map((route) => (
         <details key={route.id} className="mb-3 rounded-lg border border-stone-300 bg-white p-4">

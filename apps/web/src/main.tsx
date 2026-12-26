@@ -6,6 +6,8 @@ import { api } from './api';
 import './index.css';
 import { Admin } from './pages/Admin';
 import { Driver } from './pages/Driver';
+import { Bookings } from './pages/Bookings';
+import { Rides } from './pages/Rides';
 import { Trips } from './pages/Trips';
 import { Reviews } from './pages/Reviews';
 import { Login } from './pages/Login';
@@ -44,6 +46,12 @@ function App() {
     <Card title={`Welcome, ${user.fullName}`}>
       <p className="mb-4">Your email and phone are verified.</p>
       <p className="mb-4">
+        <Link className="text-emerald-700 underline" to="/rides">Find a ride</Link>
+      </p>
+      <p className="mb-4">
+        <Link className="text-emerald-700 underline" to="/bookings">My bookings</Link>
+      </p>
+      <p className="mb-4">
         <Link className="text-emerald-700 underline" to="/drive">Drive with Gbèmí</Link>
       </p>
       <p className="mb-4">
@@ -74,6 +82,8 @@ function App() {
       {canReview && <Route path="/reviews" element={<Reviews />} />}
       <Route path="/drive" element={<Driver />} />
       <Route path="/trips" element={<Trips />} />
+      <Route path="/rides" element={<Rides />} />
+      <Route path="/bookings" element={<Bookings />} />
       <Route path="*" element={home} />
     </Routes>
   );

@@ -39,6 +39,7 @@ model User {
   otpCodes OtpCode[]
   driver   DriverProfile?
   trips    Trip[]
+  bookings Booking[]
 }
 
 model RoleAssignment {
@@ -206,6 +207,7 @@ model Trip {
   stops     TripStop[]
   legs      TripLeg[]
   fares     TripFare[]
+  bookings  Booking[]
 
   @@index([driverId, departsAt])
   @@index([routeId, departsAt])
@@ -242,4 +244,41 @@ model TripFare {
   trip         Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@id([tripId, fromPosition, toPosition])
+}
+
+enum BookingStatus {
+  HELD
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+model Booking {
+  id              String        @id @default(uuid()) @db.Uuid
+  tripId          String        @db.Uuid
+  passengerId     String        @db.Uuid
+  fromPosition    Int
+  toPosition      Int
+  seats           Int
+  /// Total for all seats
+  fareKobo        Int
+  /// Part of the fare, paid to Gbèmí
+  feeKobo         Int
+  status          BookingStatus @default(HELD)
+  pin             String
+  /// The cancellation rules as they were when the seat was taken
+  freeCancelHours  Int
+  graceMinutes     Int
+  graceCutoffHours Int
+  holdExpiresAt   DateTime      @db.Timestamptz
+  paidAt          DateTime?     @db.Timestamptz
+  paymentProvider String?
+  cancelledAt     DateTime?     @db.Timestamptz
+  refundDue       Boolean       @default(false)
+  createdAt       DateTime      @default(now()) @db.Timestamptz
+  trip            Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  passenger       User          @relation(fields: [passengerId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, status])
+  @@index([passengerId, createdAt])
 }

@@ -54,11 +54,9 @@ export function adminRouter(db: Db, { requireAuth, requireRole }: ReturnType<typ
   router.put('/settings', async (req, res) => {
     const input = settingsSchema.parse(req.body);
     await db.$transaction(async (tx) => {
-      await tx.setting.upsert({
-        where: { key: 'fareBandPercent' },
-        create: { key: 'fareBandPercent', value: input.fareBandPercent },
-        update: { value: input.fareBandPercent },
-      });
+      for (const [key, value] of Object.entries(input)) {
+        await tx.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+      }
       await audit(tx, res.locals.user, 'settings.update', 'settings', input);
     });
     res.json({ settings: await readSettings(db) });

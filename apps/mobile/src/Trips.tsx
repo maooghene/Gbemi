@@ -129,6 +129,9 @@ export function Trips({ onBack }: { onBack: () => void }) {
           {t.fares.map((f) => (
             <Text key={key(f)}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount}</Text>
           ))}
+          {t.passengers.map((p) => (
+            <Text key={p.phone}>Passenger: {p.name}, {p.phone}, {p.seats} seat(s), {p.from} → {p.to}, collect ₦{p.balance}</Text>
+          ))}
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() ? (
             <TextButton title="Cancel trip" onPress={() => cancel(t.id)} />
           ) : null}

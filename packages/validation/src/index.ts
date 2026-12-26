@@ -174,11 +174,23 @@ export interface DocumentFile {
   base64: string;
 }
 
-export const DEFAULT_FARE_BAND_PERCENT = 50;
-export const settingsSchema = z.object({
-  fareBandPercent: z.number().int().min(0, 'Use 0 or more').max(90, 'Use 90 or less'),
-});
-export type Settings = z.infer<typeof settingsSchema>;
+const whole = (min: number, max: number) =>
+  z.number().int('Use whole numbers').min(min, `Use ${min} or more`).max(max, `Use ${max} or less`);
+
+/** Every rule an admin can change, with the limits that stop a typing mistake doing harm. */
+export const ruleFields = [
+  { key: 'fareBandPercent', label: 'How far drivers may move from a suggested fare (%)', start: 50, min: 0, max: 90 },
+  { key: 'bookingFeePercent', label: 'Booking fee (% of the fare)', start: 10, min: 1, max: 30 },
+  { key: 'holdMinutes', label: 'Minutes to pay for a held seat', start: 10, min: 2, max: 60 },
+  { key: 'freeCancelHours', label: 'Free cancellation until this many hours before boarding', start: 24, min: 0, max: 168 },
+  { key: 'graceMinutes', label: 'Late booking: minutes to cancel for a refund', start: 30, min: 0, max: 120 },
+  { key: 'graceCutoffHours', label: 'Late booking: no refund within this many hours of boarding', start: 2, min: 0, max: 24 },
+] as const;
+export type RuleKey = (typeof ruleFields)[number]['key'];
+export type Settings = Record<RuleKey, number>;
+export const settingsSchema = z.object(
+  Object.fromEntries(ruleFields.map((f) => [f.key, whole(f.min, f.max)])) as Record<RuleKey, z.ZodNumber>,
+);
 
 /** The lowest and highest fare a driver may charge, in whole naira. */
 export function fareLimits(suggested: number, bandPercent: number) {
@@ -226,6 +238,8 @@ export interface TripSummary {
   seats: number;
   stops: { name: string; expectedAt: string | null }[];
   fares: { fromPosition: number; toPosition: number; amount: number }[];
+  /** People who have paid the booking fee */
+  passengers: Passenger[];
 }
 
 /** A time as people in Nigeria read it, for example "Sun 27 Dec, 07:30". */
@@ -238,3 +252,67 @@ export function nigeriaTime(iso: string) {
 
 /** Tomorrow's date in Nigeria, as YYYY-MM-DD. */
 export const nigeriaTomorrow = () => new Date(Date.now() + 25 * 3_600_000).toISOString().slice(0, 10);
+
+export const rideSearchSchema = z.object({
+  from: z.uuid('Choose where you are starting'),
+  to: z.uuid('Choose where you are going'),
+  date: z.iso.date('Enter the date as YYYY-MM-DD'),
+});
+export type RideSearch = z.infer<typeof rideSearchSchema>;
+
+export const holdSchema = z.object({
+  tripId: z.uuid(),
+  fromPosition: z.number().int().min(0),
+  toPosition: z.number().int().min(1),
+  seats: z.number().int().min(1, 'Book at least 1 seat').max(6, 'Book at most 6 seats'),
+});
+export type HoldInput = z.infer<typeof holdSchema>;
+
+export interface Place {
+  id: string;
+  name: string;
+}
+
+export interface Ride {
+  tripId: string;
+  fromPosition: number;
+  toPosition: number;
+  from: string;
+  to: string;
+  boardsAt: string;
+  /** Per seat, in naira */
+  price: number;
+  seatsLeft: number;
+  driverName: string;
+  vehicle: string;
+}
+
+export interface BookingView {
+  id: string;
+  status: 'HELD' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
+  from: string;
+  to: string;
+  boardsAt: string;
+  seats: number;
+  fare: number;
+  fee: number;
+  balance: number;
+  holdExpiresAt: string;
+  /** Only once the fee is paid */
+  pin: string | null;
+  driver: { name: string; phone: string; vehicle: string; plate: string } | null;
+  canCancel: boolean;
+  refundIfCancelledNow: boolean;
+  refundDue: boolean;
+  tripCancelled: boolean;
+}
+
+export interface Passenger {
+  name: string;
+  phone: string;
+  seats: number;
+  from: string;
+  to: string;
+  /** Still to be collected, in naira */
+  balance: number;
+}

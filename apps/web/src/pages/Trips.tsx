@@ -109,6 +109,14 @@ export function Trips() {
           {t.fares.map((f) => (
             <p key={`${f.fromPosition}-${f.toPosition}`}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount.toLocaleString('en')}</p>
           ))}
+          {t.passengers.length > 0 && (
+            <div className="mt-2">
+              <p className="font-semibold">Passengers</p>
+              {t.passengers.map((p) => (
+                <p key={p.phone}>{p.name}, {p.phone}: {p.seats} × {p.from} → {p.to}, collect ₦{p.balance.toLocaleString('en')}</p>
+              ))}
+            </div>
+          )}
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() && (
             <button className="mt-2 text-red-700 underline" onClick={() => cancel(t.id)}>Cancel trip</button>
           )}

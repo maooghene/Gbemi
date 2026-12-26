@@ -13,6 +13,7 @@ import { adminRouter } from './routes/admin';
 import { authRouter } from './routes/auth';
 import { driverRouter, reviewRouter } from './routes/driver';
 import { tripRouter } from './routes/trips';
+import { bookingRouter, rideRouter } from './routes/rides';
 import { localFileStore, type FileStore } from './lib/files';
 import { simulatedIdentityCheck } from './lib/identity';
 
@@ -33,6 +34,8 @@ export function createApp(db: Db, config: Config, sender: CodeSender, files: Fil
   app.use('/v1/auth', authRouter(db, config, sender));
   const guards = createGuards(db, createSessionService(db, config.JWT_SECRET));
   app.use('/v1/driver', driverRouter(db, guards, files, simulatedIdentityCheck));
+  app.use('/v1/rides', rideRouter(db, guards));
+  app.use('/v1/bookings', bookingRouter(db, guards));
   app.use('/v1/trips', tripRouter(db, guards));
   app.use('/v1/reviews', reviewRouter(db, guards, files));
   app.use('/v1/admin', adminRouter(db, guards));
