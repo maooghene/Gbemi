@@ -1,13 +1,45 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
 
+/** Every screen shrinks above the keyboard and scrolls the box being typed in into view. */
 export function Screen({ title, children }: { title: string; children?: ReactNode }) {
+  const scroll = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      // Wait for the screen to finish shrinking before measuring.
+      timer = setTimeout(() => {
+        const input = TextInput.State.currentlyFocusedInput();
+        const content = scroll.current?.getInnerViewRef();
+        if (!input || !content) return;
+        input.measureLayout(content, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 100), animated: true }));
+      }, 100);
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
+
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Text style={styles.brand}>Gbèmí</Text>
-      <Text style={styles.title}>{title}</Text>
-      {children}
-    </ScrollView>
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
+      <ScrollView ref={scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+        <Text style={styles.brand}>Gbèmí</Text>
+        <Text style={styles.title}>{title}</Text>
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -56,6 +88,7 @@ export function TextButton({ title, onPress }: { title: string; onPress: () => v
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: '#fafaf9' },
   screen: { flexGrow: 1, padding: 24, paddingTop: 72, backgroundColor: '#fafaf9' },
   brand: { color: '#047857', fontWeight: '600' },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 24, color: '#1c1917' },
