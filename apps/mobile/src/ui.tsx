@@ -8,12 +8,13 @@ import {
   Text,
   TextInput,
   View,
+  type ScrollViewInstance,
   type TextInputProps,
 } from 'react-native';
 
 /** Every screen shrinks above the keyboard and scrolls the box being typed in into view. */
 export function Screen({ title, children }: { title: string; children?: ReactNode }) {
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
