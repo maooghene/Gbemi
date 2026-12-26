@@ -5,6 +5,9 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "android": { "package": "com.gbemi.app" },
-    "plugins": ["expo-secure-store"]
+    "plugins": [
+      "expo-secure-store",
+      ["expo-image-picker", { "photosPermission": "Gbèmí needs your photos so you can upload driver documents." }]
+    ]
   }
 }

@@ -1,4 +1,4 @@
-import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -86,7 +86,20 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
     }
   }
 
+  type Mine = { application: DriverApplication | null };
   return {
+    driver: {
+      get: async () => (await authed<Mine>('GET', '/driver')).application,
+      save: async (input: DriverDetailsInput) => (await authed<Mine>('PUT', '/driver', input)).application,
+      upload: async (type: DocumentType, input: DocumentUploadInput) =>
+        (await authed<Mine>('PUT', `/driver/documents/${type}`, input)).application,
+      submit: async () => (await authed<Mine>('POST', '/driver/submit')).application,
+    },
+    reviews: {
+      list: async () => (await authed<{ applications: ReviewItem[] }>('GET', '/reviews')).applications,
+      document: (userId: string, type: DocumentType) => authed<DocumentFile>('GET', `/reviews/${userId}/documents/${type}`),
+      decide: (userId: string, input: ReviewInput) => authed<void>('POST', `/reviews/${userId}`, input),
+    },
     admin: {
       routes: async () => (await authed<{ routes: AdminRoute[] }>('GET', '/admin/routes')).routes,
       createRoute: (input: RouteInput) => authed<{ route: AdminRoute }>('POST', '/admin/routes', input),

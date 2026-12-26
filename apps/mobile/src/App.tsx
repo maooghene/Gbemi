@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { Admin } from './Admin';
 import { api } from './api';
+import { Driver } from './Driver';
+import { Reviews } from './Reviews';
 import { Field, Screen, Submit, TextButton } from './ui';
 
 type OnUser = (user: PublicUser | null) => void;
@@ -59,8 +61,8 @@ function Verify({ user, onUser }: { user: PublicUser; onUser: OnUser }) {
 export default function App() {
   const [user, setUser] = useState<PublicUser | null | undefined>(undefined);
   const [error, setError] = useState('');
-  const [admin, setAdmin] = useState(false);
-  const closeAdmin = useCallback(() => setAdmin(false), []);
+  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'reviews'>('home');
+  const goHome = useCallback(() => setPage('home'), []);
 
   const restore = useCallback(() => {
     setError('');
@@ -79,13 +81,19 @@ export default function App() {
   } else if (user === undefined) screen = <Screen title="Loading…" />;
   else if (!user) screen = <SignIn onUser={setUser} />;
   else if (!user.emailVerified || !user.phoneVerified) screen = <Verify user={user} onUser={setUser} />;
-  else if (admin && user.roles.includes('PLATFORM_ADMIN')) screen = <Admin onBack={closeAdmin} />;
+  else if (page === 'admin') screen = <Admin onBack={goHome} />;
+  else if (page === 'drive') screen = <Driver onBack={goHome} />;
+  else if (page === 'reviews') screen = <Reviews onBack={goHome} />;
   else {
     screen = (
       <Screen title={`Welcome, ${user.fullName}`}>
         <Text>Your email and phone are verified.</Text>
-        {user.roles.includes('PLATFORM_ADMIN') && <TextButton title="Manage routes and fares" onPress={() => setAdmin(true)} />}
-        <Submit title="Sign out" action={async () => { await api.logout(); setAdmin(false); setUser(null); }} />
+        <TextButton title="Drive with Gbèmí" onPress={() => setPage('drive')} />
+        {(user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('VERIFICATION_OFFICER')) && (
+          <TextButton title="Review drivers" onPress={() => setPage('reviews')} />
+        )}
+        {user.roles.includes('PLATFORM_ADMIN') && <TextButton title="Manage routes and fares" onPress={() => setPage('admin')} />}
+        <Submit title="Sign out" action={async () => { await api.logout(); setPage('home'); setUser(null); }} />
       </Screen>
     );
   }

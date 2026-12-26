@@ -37,6 +37,7 @@ model User {
   roles    RoleAssignment[]
   sessions Session[]
   otpCodes OtpCode[]
+  driver   DriverProfile?
 }
 
 model RoleAssignment {
@@ -128,4 +129,52 @@ model SuggestedFare {
   route          Route  @relation(fields: [routeId], references: [id], onDelete: Cascade)
 
   @@id([routeId, fromLocationId, toLocationId])
+}
+
+enum DriverStatus {
+  DRAFT
+  PENDING
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum DocumentType {
+  LICENCE
+  VEHICLE_LICENCE
+  INSURANCE
+}
+
+model DriverProfile {
+  userId      String       @id @db.Uuid
+  status      DriverStatus @default(DRAFT)
+  /// Only the outcome of the identity check is kept, never the NIN itself
+  ninCheckedAt DateTime?   @db.Timestamptz
+  ninProvider String?
+  plate       String       @unique
+  vehicleMake String
+  vehicleModel String
+  colour      String
+  seats       Int
+  reviewNote  String?
+  reviewedById String?     @db.Uuid
+  submittedAt DateTime?    @db.Timestamptz
+  reviewedAt  DateTime?    @db.Timestamptz
+  updatedAt   DateTime     @updatedAt @db.Timestamptz
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents   DriverDocument[]
+
+  @@index([status, submittedAt])
+}
+
+model DriverDocument {
+  userId    String        @db.Uuid
+  type      DocumentType
+  fileKey   String
+  mimeType  String
+  expiresOn DateTime      @db.Date
+  uploadedAt DateTime     @default(now()) @db.Timestamptz
+  driver    DriverProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([userId, type])
 }

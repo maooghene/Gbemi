@@ -11,12 +11,17 @@ import { createGuards } from './lib/auth';
 import { createSessionService } from './lib/sessions';
 import { adminRouter } from './routes/admin';
 import { authRouter } from './routes/auth';
+import { driverRouter, reviewRouter } from './routes/driver';
+import { localFileStore, type FileStore } from './lib/files';
+import { simulatedIdentityCheck } from './lib/identity';
 
-export function createApp(db: Db, config: Config, sender: CodeSender) {
+export function createApp(db: Db, config: Config, sender: CodeSender, files: FileStore = localFileStore()) {
   const app = express();
   if (config.NODE_ENV === 'production') app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: config.WEB_ORIGINS.split(',').map((o) => o.trim()), credentials: true }));
+  // Document pictures arrive as base64, so that one path accepts a larger body.
+  app.use('/v1/driver/documents', express.json({ limit: '8mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
@@ -25,7 +30,10 @@ export function createApp(db: Db, config: Config, sender: CodeSender) {
     res.json({ ok: true, database: 'connected' });
   });
   app.use('/v1/auth', authRouter(db, config, sender));
-  app.use('/v1/admin', adminRouter(db, createGuards(db, createSessionService(db, config.JWT_SECRET))));
+  const guards = createGuards(db, createSessionService(db, config.JWT_SECRET));
+  app.use('/v1/driver', driverRouter(db, guards, files, simulatedIdentityCheck));
+  app.use('/v1/reviews', reviewRouter(db, guards, files));
+  app.use('/v1/admin', adminRouter(db, guards));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
@@ -36,6 +44,8 @@ export function createApp(db: Db, config: Config, sender: CodeSender) {
       res.status(400).json({ error: error.issues[0]?.message ?? 'Check your details' });
     } else if (error instanceof HttpError) {
       res.status(error.status).json({ error: error.message });
+    } else if (error?.type === 'entity.too.large') {
+      res.status(413).json({ error: 'That picture is too large' });
     } else if (error?.type === 'entity.parse.failed') {
       res.status(400).json({ error: 'Invalid request' });
     } else {

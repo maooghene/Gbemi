@@ -106,3 +106,70 @@ export interface AdminRoute {
   stops: { locationId: string; name: string }[];
   fares: FaresInput['fares'];
 }
+
+export const documentTypes = ['LICENCE', 'VEHICLE_LICENCE', 'INSURANCE'] as const;
+export const documentLabels: Record<DocumentType, string> = {
+  LICENCE: "Driver's licence",
+  VEHICLE_LICENCE: 'Vehicle licence',
+  INSURANCE: 'Insurance certificate',
+};
+export const documentTypeSchema = z.enum(documentTypes);
+
+const shortText = (label: string) => z.string().trim().min(2, `Enter the vehicle ${label}`).max(40);
+
+export const driverDetailsSchema = z.object({
+  /** Needed until the identity check has passed. It is checked, then thrown away. */
+  nin: z.union([z.literal(''), z.string().regex(/^\d{11}$/, 'A NIN has 11 digits')]).optional(),
+  plate: z
+    .string()
+    .transform((v) => v.replace(/[\s-]/g, '').toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9]{5,10}$/, 'Enter a valid plate number')),
+  vehicleMake: shortText('make'),
+  vehicleModel: shortText('model'),
+  colour: shortText('colour'),
+  seats: z.number().int().min(1, 'At least 1 passenger seat').max(30, 'At most 30 passenger seats'),
+});
+
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+export const documentUploadSchema = z.object({
+  mimeType: z.enum(['image/jpeg', 'image/png'], 'Upload a JPG or PNG picture'),
+  base64: z.base64().min(1, 'Choose a picture'),
+  expiresOn: z.iso.date('Enter the expiry date as YYYY-MM-DD'),
+});
+
+export const reviewSchema = z
+  .object({ decision: z.enum(['APPROVE', 'REQUEST_CHANGES', 'REJECT']), note: z.string().trim().max(500).default('') })
+  .refine((r) => r.decision === 'APPROVE' || r.note.length > 0, 'Say why, so the driver can act on it');
+
+export type DocumentType = (typeof documentTypes)[number];
+export type DriverDetailsInput = z.input<typeof driverDetailsSchema>;
+export type DocumentUploadInput = z.input<typeof documentUploadSchema>;
+export type ReviewInput = z.input<typeof reviewSchema>;
+export type DriverStatus = 'DRAFT' | 'PENDING' | 'CHANGES_REQUESTED' | 'APPROVED' | 'REJECTED';
+
+export interface DriverApplication {
+  userId: string;
+  status: DriverStatus;
+  identityChecked: boolean;
+  /** True while the identity check is a stand-in, not a real provider */
+  identitySimulated: boolean;
+  plate: string;
+  vehicleMake: string;
+  vehicleModel: string;
+  colour: string;
+  seats: number;
+  reviewNote: string | null;
+  documents: { type: DocumentType; expiresOn: string; expired: boolean }[];
+}
+
+export interface ReviewItem extends DriverApplication {
+  fullName: string;
+  email: string;
+  phone: string;
+}
+
+export interface DocumentFile {
+  mimeType: string;
+  base64: string;
+}

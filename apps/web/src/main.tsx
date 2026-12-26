@@ -5,6 +5,8 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react
 import { api } from './api';
 import './index.css';
 import { Admin } from './pages/Admin';
+import { Driver } from './pages/Driver';
+import { Reviews } from './pages/Reviews';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Verify } from './pages/Verify';
@@ -35,9 +37,19 @@ function App() {
 
   const isAdmin = user.roles.includes('PLATFORM_ADMIN');
 
+  const canReview = isAdmin || user.roles.includes('VERIFICATION_OFFICER');
+
   const home = (
     <Card title={`Welcome, ${user.fullName}`}>
       <p className="mb-4">Your email and phone are verified.</p>
+      <p className="mb-4">
+        <Link className="text-emerald-700 underline" to="/drive">Drive with Gbèmí</Link>
+      </p>
+      {canReview && (
+        <p className="mb-4">
+          <Link className="text-emerald-700 underline" to="/reviews">Review drivers</Link>
+        </p>
+      )}
       {isAdmin && (
         <p className="mb-4">
           <Link className="text-emerald-700 underline" to="/admin">Manage routes and fares</Link>
@@ -55,6 +67,8 @@ function App() {
   return (
     <Routes>
       {isAdmin && <Route path="/admin" element={<Admin />} />}
+      {canReview && <Route path="/reviews" element={<Reviews />} />}
+      <Route path="/drive" element={<Driver />} />
       <Route path="*" element={home} />
     </Routes>
   );
