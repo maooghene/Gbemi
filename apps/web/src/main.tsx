@@ -6,6 +6,7 @@ import { api } from './api';
 import './index.css';
 import { Admin } from './pages/Admin';
 import { Driver } from './pages/Driver';
+import { Trips } from './pages/Trips';
 import { Reviews } from './pages/Reviews';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
@@ -45,6 +46,9 @@ function App() {
       <p className="mb-4">
         <Link className="text-emerald-700 underline" to="/drive">Drive with Gbèmí</Link>
       </p>
+      <p className="mb-4">
+        <Link className="text-emerald-700 underline" to="/trips">My trips (drivers)</Link>
+      </p>
       {canReview && (
         <p className="mb-4">
           <Link className="text-emerald-700 underline" to="/reviews">Review drivers</Link>
@@ -69,6 +73,7 @@ function App() {
       {isAdmin && <Route path="/admin" element={<Admin />} />}
       {canReview && <Route path="/reviews" element={<Reviews />} />}
       <Route path="/drive" element={<Driver />} />
+      <Route path="/trips" element={<Trips />} />
       <Route path="*" element={home} />
     </Routes>
   );

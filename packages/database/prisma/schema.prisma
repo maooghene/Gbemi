@@ -38,6 +38,7 @@ model User {
   sessions Session[]
   otpCodes OtpCode[]
   driver   DriverProfile?
+  trips    Trip[]
 }
 
 model RoleAssignment {
@@ -96,7 +97,8 @@ model AuditLog {
 model Location {
   id    String      @id @default(uuid()) @db.Uuid
   name  String      @unique
-  stops RouteStop[]
+  stops     RouteStop[]
+  tripStops TripStop[]
 }
 
 /// One direction of travel. The return journey is its own route.
@@ -107,6 +109,7 @@ model Route {
   createdAt DateTime       @default(now()) @db.Timestamptz
   stops     RouteStop[]
   fares     SuggestedFare[]
+  trips     Trip[]
 }
 
 model RouteStop {
@@ -177,4 +180,66 @@ model DriverDocument {
   driver    DriverProfile @relation(fields: [userId], references: [userId], onDelete: Cascade)
 
   @@id([userId, type])
+}
+
+/// Rules an admin can change without code
+model Setting {
+  key   String @id
+  value Int
+}
+
+enum TripStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+model Trip {
+  id        String     @id @default(uuid()) @db.Uuid
+  driverId  String     @db.Uuid
+  routeId   String     @db.Uuid
+  status    TripStatus @default(SCHEDULED)
+  departsAt DateTime   @db.Timestamptz
+  seats     Int
+  createdAt DateTime   @default(now()) @db.Timestamptz
+  driver    User       @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  route     Route      @relation(fields: [routeId], references: [id])
+  stops     TripStop[]
+  legs      TripLeg[]
+  fares     TripFare[]
+
+  @@index([driverId, departsAt])
+  @@index([routeId, departsAt])
+}
+
+/// A copy of the route's stops, so later route edits never change a published trip.
+model TripStop {
+  tripId     String    @db.Uuid
+  position   Int
+  locationId String    @db.Uuid
+  /// Empty for the last stop, where nobody boards
+  expectedAt DateTime? @db.Timestamptz
+  trip       Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  location   Location  @relation(fields: [locationId], references: [id])
+
+  @@id([tripId, position])
+}
+
+/// Seats taken between one stop and the next
+model TripLeg {
+  tripId     String @db.Uuid
+  position   Int
+  seatsTaken Int    @default(0)
+  trip       Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, position])
+}
+
+model TripFare {
+  tripId       String @db.Uuid
+  fromPosition Int
+  toPosition   Int
+  amountKobo   Int
+  trip         Trip   @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@id([tripId, fromPosition, toPosition])
 }

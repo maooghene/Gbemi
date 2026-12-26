@@ -173,3 +173,68 @@ export interface DocumentFile {
   mimeType: string;
   base64: string;
 }
+
+export const DEFAULT_FARE_BAND_PERCENT = 50;
+export const settingsSchema = z.object({
+  fareBandPercent: z.number().int().min(0, 'Use 0 or more').max(90, 'Use 90 or less'),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+
+/** The lowest and highest fare a driver may charge, in whole naira. */
+export function fareLimits(suggested: number, bandPercent: number) {
+  return {
+    min: Math.ceil((suggested * (100 - bandPercent)) / 100),
+    max: Math.floor((suggested * (100 + bandPercent)) / 100),
+  };
+}
+
+export const tripSchema = z.object({
+  routeId: z.uuid('Choose a route'),
+  date: z.iso.date('Enter the date as YYYY-MM-DD'),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter the time as HH:MM, like 07:30'),
+  seats: z.number().int().min(1, 'Offer at least 1 seat').max(30),
+  /** Minutes from departure to each middle stop, in travel order */
+  minutesToStops: z.array(z.number().int().min(1, 'Enter the minutes to each stop').max(1440)),
+  fares: z
+    .array(
+      z.object({
+        fromPosition: z.number().int().min(0),
+        toPosition: z.number().int().min(1),
+        amount: z.number().int('Fares are whole naira').min(1, 'Enter every fare'),
+      }),
+    )
+    .min(1),
+});
+export type TripInput = z.infer<typeof tripSchema>;
+
+export interface TripOptions {
+  vehicleSeats: number;
+  fareBandPercent: number;
+  routes: {
+    id: string;
+    name: string;
+    stops: string[];
+    fares: { fromPosition: number; toPosition: number; suggested: number }[];
+  }[];
+}
+
+export interface TripSummary {
+  id: string;
+  routeName: string;
+  status: 'SCHEDULED' | 'CANCELLED';
+  departsAt: string;
+  seats: number;
+  stops: { name: string; expectedAt: string | null }[];
+  fares: { fromPosition: number; toPosition: number; amount: number }[];
+}
+
+/** A time as people in Nigeria read it, for example "Sun 27 Dec, 07:30". */
+export function nigeriaTime(iso: string) {
+  const d = new Date(Date.parse(iso) + 3_600_000);
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()];
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+  return `${day} ${d.getUTCDate()} ${month}, ${d.toISOString().slice(11, 16)}`;
+}
+
+/** Tomorrow's date in Nigeria, as YYYY-MM-DD. */
+export const nigeriaTomorrow = () => new Date(Date.now() + 25 * 3_600_000).toISOString().slice(0, 10);

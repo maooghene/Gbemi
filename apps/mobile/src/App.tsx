@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 import { Admin } from './Admin';
 import { api } from './api';
 import { Driver } from './Driver';
+import { Trips } from './Trips';
 import { Reviews } from './Reviews';
 import { Field, Screen, Submit, TextButton } from './ui';
 
@@ -61,7 +62,7 @@ function Verify({ user, onUser }: { user: PublicUser; onUser: OnUser }) {
 export default function App() {
   const [user, setUser] = useState<PublicUser | null | undefined>(undefined);
   const [error, setError] = useState('');
-  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'reviews'>('home');
+  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'trips' | 'reviews'>('home');
   const goHome = useCallback(() => setPage('home'), []);
 
   const restore = useCallback(() => {
@@ -83,12 +84,14 @@ export default function App() {
   else if (!user.emailVerified || !user.phoneVerified) screen = <Verify user={user} onUser={setUser} />;
   else if (page === 'admin') screen = <Admin onBack={goHome} />;
   else if (page === 'drive') screen = <Driver onBack={goHome} />;
+  else if (page === 'trips') screen = <Trips onBack={goHome} />;
   else if (page === 'reviews') screen = <Reviews onBack={goHome} />;
   else {
     screen = (
       <Screen title={`Welcome, ${user.fullName}`}>
         <Text>Your email and phone are verified.</Text>
         <TextButton title="Drive with Gbèmí" onPress={() => setPage('drive')} />
+        <TextButton title="My trips (drivers)" onPress={() => setPage('trips')} />
         {(user.roles.includes('PLATFORM_ADMIN') || user.roles.includes('VERIFICATION_OFFICER')) && (
           <TextButton title="Review drivers" onPress={() => setPage('reviews')} />
         )}

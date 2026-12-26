@@ -65,6 +65,30 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: () => Promise<v
   );
 }
 
+function FareRule() {
+  const [band, setBand] = useState<number>();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    api.admin.settings().then((s) => setBand(s.fareBandPercent), () => {});
+  }, []);
+  if (band === undefined) return null;
+  return (
+    <section className="mb-6 rounded-lg border border-stone-300 bg-white p-4">
+      <Form
+        submit="Save rule"
+        action={async (d) => {
+          setSaved(false);
+          await api.admin.saveSettings({ fareBandPercent: Number(d.band) });
+          setSaved(true);
+        }}
+      >
+        <Field label="How far drivers may move from a suggested fare (%)" name="band" type="number" min={0} max={90} defaultValue={band} />
+      </Form>
+      {saved && <p role="status" className="mt-2 text-sm">Saved. It applies to trips published from now on.</p>}
+    </section>
+  );
+}
+
 export function Admin() {
   const [routes, setRoutes] = useState<AdminRoute[]>();
   const [error, setError] = useState('');
@@ -88,6 +112,8 @@ export function Admin() {
       <h1 className="my-4 text-2xl font-bold">Routes and fares</h1>
       <p className="mb-6 text-sm">A route runs one way. Add the return journey as a separate route.</p>
       {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
+
+      <FareRule />
 
       {routes?.map((route) => (
         <details key={route.id} className="mb-3 rounded-lg border border-stone-300 bg-white p-4">

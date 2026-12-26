@@ -86,6 +86,35 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: (route: AdminRo
 
 const heading = { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 12 } as const;
 
+function FareRule() {
+  const [band, setBand] = useState<string>();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    api.admin.settings().then((s) => setBand(String(s.fareBandPercent)), () => {});
+  }, []);
+  if (band === undefined) return null;
+  return (
+    <View style={{ marginTop: 24 }}>
+      <Field
+        label="How far drivers may move from a suggested fare (%)"
+        value={band}
+        onChangeText={(v) => { setSaved(false); setBand(v); }}
+        keyboardType="number-pad"
+        maxLength={2}
+      />
+      <Submit
+        title="Save rule"
+        action={async () => {
+          if (!band) throw new Error('Enter a number from 0 to 90');
+          await api.admin.saveSettings({ fareBandPercent: Number(band) });
+          setSaved(true);
+        }}
+      />
+      {saved ? <Text>Saved. It applies to trips published from now on.</Text> : null}
+    </View>
+  );
+}
+
 export function Admin({ onBack }: { onBack: () => void }) {
   const [routes, setRoutes] = useState<AdminRoute[]>();
   /** A route id, 'new', or null for the list */
@@ -151,6 +180,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <TextButton key={r.id} title={`${r.name} (${r.stops.length} stops${r.active ? '' : ', inactive'})`} onPress={() => setOpen(r.id)} />
       ))}
       <TextButton title="+ Add a route" onPress={() => setOpen('new')} />
+      <FareRule />
       <TextButton title="Back to home" onPress={onBack} />
     </Screen>
   );

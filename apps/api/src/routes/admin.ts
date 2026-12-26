@@ -1,9 +1,10 @@
 import { Prisma, type Db } from '@gbemi/database';
-import { faresSchema, routeSchema, type AdminRoute, type PublicUser } from '@gbemi/validation';
+import { faresSchema, routeSchema, settingsSchema, type AdminRoute, type PublicUser } from '@gbemi/validation';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
 import { HttpError } from '../lib/errors';
+import { readSettings } from '../lib/settings';
 
 const idSchema = z.uuid('Unknown route');
 const include = {
@@ -45,6 +46,23 @@ export function adminRouter(db: Db, { requireAuth, requireRole }: ReturnType<typ
   const load = async (id: string) => toAdminRoute(await db.route.findUniqueOrThrow({ where: { id }, include }));
   const audit = (tx: Prisma.TransactionClient, user: PublicUser, action: string, targetId: string, detail: object) =>
     tx.auditLog.create({ data: { actor: user.id, action, targetId, detail } });
+
+  router.get('/settings', async (_req, res) => {
+    res.json({ settings: await readSettings(db) });
+  });
+
+  router.put('/settings', async (req, res) => {
+    const input = settingsSchema.parse(req.body);
+    await db.$transaction(async (tx) => {
+      await tx.setting.upsert({
+        where: { key: 'fareBandPercent' },
+        create: { key: 'fareBandPercent', value: input.fareBandPercent },
+        update: { value: input.fareBandPercent },
+      });
+      await audit(tx, res.locals.user, 'settings.update', 'settings', input);
+    });
+    res.json({ settings: await readSettings(db) });
+  });
 
   router.get('/routes', async (_req, res) => {
     const routes = await db.route.findMany({ include, orderBy: { name: 'asc' } });

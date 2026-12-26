@@ -1,4 +1,4 @@
-import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -95,12 +95,20 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
         (await authed<Mine>('PUT', `/driver/documents/${type}`, input)).application,
       submit: async () => (await authed<Mine>('POST', '/driver/submit')).application,
     },
+    trips: {
+      options: async () => (await authed<{ options: TripOptions }>('GET', '/trips/options')).options,
+      list: async () => (await authed<{ trips: TripSummary[] }>('GET', '/trips')).trips,
+      publish: async (input: TripInput) => (await authed<{ trip: TripSummary }>('POST', '/trips', input)).trip,
+      cancel: (id: string) => authed<void>('POST', `/trips/${id}/cancel`),
+    },
     reviews: {
       list: async () => (await authed<{ applications: ReviewItem[] }>('GET', '/reviews')).applications,
       document: (userId: string, type: DocumentType) => authed<DocumentFile>('GET', `/reviews/${userId}/documents/${type}`),
       decide: (userId: string, input: ReviewInput) => authed<void>('POST', `/reviews/${userId}`, input),
     },
     admin: {
+      settings: async () => (await authed<{ settings: Settings }>('GET', '/admin/settings')).settings,
+      saveSettings: async (input: Settings) => (await authed<{ settings: Settings }>('PUT', '/admin/settings', input)).settings,
       routes: async () => (await authed<{ routes: AdminRoute[] }>('GET', '/admin/routes')).routes,
       createRoute: (input: RouteInput) => authed<{ route: AdminRoute }>('POST', '/admin/routes', input),
       updateRoute: (id: string, input: RouteInput) => authed<{ route: AdminRoute }>('PUT', `/admin/routes/${id}`, input),
