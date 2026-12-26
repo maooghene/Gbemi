@@ -5,7 +5,11 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "android": { "package": "com.gbemi.app" },
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.gbemi.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#0f4d36" }
+    },
     "plugins": [
       "expo-secure-store",
       "expo-font",

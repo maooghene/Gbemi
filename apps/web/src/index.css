@@ -1,14 +1,14 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-night: #07130f;
-  --color-panel: #0f211b;
-  --color-line: #24392f;
-  --color-cream: #f6f1e4;
-  --color-muted: #9db1a6;
-  --color-sun: #ffb53d;
+  --color-night: #08251a;
+  --color-panel: #0f4d36;
+  --color-line: #236b4e;
+  --color-cream: #f3f5f2;
+  --color-muted: #b4cdc1;
+  --color-sun: #e3a621;
   --color-danger: #ff8a7a;
-  --color-road: #4c6158;
+  --color-road: #5b8a75;
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Fraunces', ui-serif, Georgia, serif;
 }

@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
   type TextInputProps,
 } from 'react-native';
+import { Logo } from './Logo';
 import { colors, display, Text } from './theme';
 
 const Reveal = createContext<() => void>(() => {});
@@ -59,8 +60,7 @@ export function Screen({ title, children }: { title: string; children?: ReactNod
         }}
       >
         <View style={styles.brandRow}>
-          <View style={styles.dot} />
-          <Text style={styles.brand}>Gbèmí</Text>
+          <Logo />
         </View>
         <Text style={styles.title}>{title}</Text>
         {children}
@@ -134,9 +134,7 @@ export function Card({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.night },
   screen: { flexGrow: 1, padding: 20, paddingTop: 60, backgroundColor: colors.night },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 24 },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.sun },
-  brand: { fontFamily: display, fontSize: 22, lineHeight: 30 },
+  brandRow: { marginBottom: 24 },
   title: { fontFamily: display, fontSize: 32, lineHeight: 40, marginBottom: 20 },
   field: { marginBottom: 16 },
   label: { marginBottom: 6, color: colors.muted, fontSize: 14 },
