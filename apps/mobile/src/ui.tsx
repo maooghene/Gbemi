@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Keyboard,
-  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,43 +11,67 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-/** Every screen shrinks above the keyboard and scrolls the box being typed in into view. */
+const Reveal = createContext<() => void>(() => {});
+
+/**
+ * Keeps the box being typed in above the keyboard. It adds room below the form as tall as the
+ * keyboard, then scrolls the box near the top. This does not rely on Android resizing the window.
+ */
 export function Screen({ title, children }: { title: string; children?: ReactNode }) {
   const scroll = useRef<ScrollViewInstance>(null);
+  const offset = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [keyboard, setKeyboard] = useState(0);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const subscription = Keyboard.addListener('keyboardDidShow', () => {
-      // Wait for the screen to finish shrinking before measuring.
-      timer = setTimeout(() => {
-        const input = TextInput.State.currentlyFocusedInput();
-        const content = scroll.current?.getInnerViewRef();
-        if (!input || !content) return;
-        input.measureLayout(content, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - 100), animated: true }));
-      }, 100);
-    });
-    return () => {
-      clearTimeout(timer);
-      subscription.remove();
-    };
+  const reveal = useCallback(() => {
+    clearTimeout(timer.current);
+    // Wait for the extra room and the keyboard to be in place before measuring.
+    timer.current = setTimeout(() => {
+      TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y) => {
+        scroll.current?.scrollTo({ y: Math.max(0, offset.current + y - 140), animated: true });
+      });
+    }, 250);
   }, []);
 
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      setKeyboard(event.endCoordinates.height);
+      reveal();
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      clearTimeout(timer.current);
+      shown.remove();
+      hidden.remove();
+    };
+  }, [reveal]);
+
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior="padding">
-      <ScrollView ref={scroll} contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+    <Reveal.Provider value={reveal}>
+      <ScrollView
+        ref={scroll}
+        style={styles.fill}
+        contentContainerStyle={[styles.screen, { paddingBottom: 24 + keyboard }]}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          offset.current = event.nativeEvent.contentOffset.y;
+        }}
+      >
         <Text style={styles.brand}>Gbèmí</Text>
         <Text style={styles.title}>{title}</Text>
         {children}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </Reveal.Provider>
   );
 }
 
 export function Field({ label, ...input }: { label: string } & TextInputProps) {
+  const reveal = useContext(Reveal);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} autoCapitalize="none" accessibilityLabel={label} {...input} />
+      <TextInput style={styles.input} autoCapitalize="none" accessibilityLabel={label} {...input} onFocus={reveal} />
     </View>
   );
 }
