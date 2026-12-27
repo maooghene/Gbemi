@@ -1,9 +1,9 @@
-import { ruleFields, type AdminRoute, type Settings } from '@gbemi/validation';
+import { nigeriaTime, ruleFields, type AdminRoute, type Dispute, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, Switch, View } from 'react-native';
+import { Alert, BackHandler, Linking, Switch, View } from 'react-native';
 import { api } from './api';
 import { colors, Text } from './theme';
-import { Field, Screen, Submit, TextButton } from './ui';
+import { Card, Field, Screen, Submit, TextButton } from './ui';
 
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 const pairKey = (from: string, to: string) => `${from}:${to}`;
@@ -86,6 +86,44 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: (route: AdminRo
 }
 
 const heading = { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 12 } as const;
+
+function Disputes() {
+  const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    api.admin.disputes().then(setDisputes, (e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const settle = (d: Dispute, refund: boolean) =>
+    Alert.alert(refund ? `Refund ₦${d.fee} to ${d.passenger}?` : 'Close with no refund?', undefined, [
+      { text: 'Back', style: 'cancel' },
+      { text: 'Confirm', onPress: () => api.admin.resolveDispute(d.bookingId, refund).then(load, (e: Error) => setError(e.message)) },
+    ]);
+  const time = (iso: string | null) => (iso ? nigeriaTime(iso) : 'never');
+  if (!disputes.length && !error) return null;
+  return (
+    <View style={{ marginTop: 24 }}>
+      <Text style={heading}>Passenger complaints ({disputes.length})</Text>
+      {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
+      {disputes.map((d) => (
+        <Card key={d.bookingId}>
+          <Text style={{ fontWeight: '700' }}>{d.passenger}, {d.passengerPhone}</Text>
+          <Text>Driver: {d.driver}, {d.driverPhone}</Text>
+          <Text>{d.journey}, due {nigeriaTime(d.boardsAt)}</Text>
+          <Text>Driver arrived: {time(d.driverArrivedAt)}</Text>
+          <Text>Passenger checked in: {time(d.checkedInAt)}</Text>
+          <Text>Marked absent: {time(d.markedAbsentAt)}</Text>
+          {d.checkInPlace ? (
+            <TextButton title="Where they checked in" onPress={() => Linking.openURL(`https://www.google.com/maps?q=${encodeURIComponent(d.checkInPlace!)}`)} />
+          ) : null}
+          <Text>“{d.note}”</Text>
+          <TextButton title="Refund the fee" onPress={() => settle(d, true)} />
+          <TextButton title="No refund" onPress={() => settle(d, false)} />
+        </Card>
+      ))}
+    </View>
+  );
+}
 
 function Rules() {
   const [values, setValues] = useState<Record<string, string>>();
@@ -184,6 +222,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <TextButton key={r.id} title={`${r.name} (${r.stops.length} stops${r.active ? '' : ', inactive'})`} onPress={() => setOpen(r.id)} />
       ))}
       <TextButton title="+ Add a route" onPress={() => setOpen('new')} />
+      <Disputes />
       <Rules />
       <TextButton title="Back to home" onPress={onBack} />
     </Screen>

@@ -1,5 +1,5 @@
 import { Prisma, type Db } from '@gbemi/database';
-import { faresSchema, routeSchema, settingsSchema, type AdminRoute, type PublicUser } from '@gbemi/validation';
+import { faresSchema, resolveSchema, routeSchema, settingsSchema, type AdminRoute, type Dispute, type PublicUser } from '@gbemi/validation';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
@@ -46,6 +46,52 @@ export function adminRouter(db: Db, { requireAuth, requireRole }: ReturnType<typ
   const load = async (id: string) => toAdminRoute(await db.route.findUniqueOrThrow({ where: { id }, include }));
   const audit = (tx: Prisma.TransactionClient, user: PublicUser, action: string, targetId: string, detail: object) =>
     tx.auditLog.create({ data: { actor: user.id, action, targetId, detail } });
+
+  router.get('/disputes', async (_req, res) => {
+    const rows = await db.booking.findMany({
+      where: { disputedAt: { not: null }, resolvedAt: null },
+      include: {
+        passenger: true,
+        trip: { include: { driver: true, stops: { include: { location: true }, orderBy: { position: 'asc' } } } },
+      },
+      orderBy: { disputedAt: 'asc' },
+      take: 50,
+    });
+    const iso = (d: Date | null) => d?.toISOString() ?? null;
+    const disputes: Dispute[] = rows.map((b) => {
+      const from = b.trip.stops[b.fromPosition]!;
+      return {
+        bookingId: b.id,
+        passenger: b.passenger.fullName,
+        passengerPhone: b.passenger.phone,
+        driver: b.trip.driver.fullName,
+        driverPhone: b.trip.driver.phone,
+        journey: `${from.location.name} to ${b.trip.stops[b.toPosition]!.location.name}`,
+        boardsAt: from.expectedAt!.toISOString(),
+        driverArrivedAt: iso(from.arrivedAt),
+        checkedInAt: iso(b.checkedInAt),
+        checkInPlace: b.checkInLat !== null && b.checkInLng !== null ? `${b.checkInLat}, ${b.checkInLng}` : null,
+        markedAbsentAt: iso(b.absentAt),
+        note: b.disputeNote ?? '',
+        fee: b.feeKobo / 100,
+      };
+    });
+    res.json({ disputes });
+  });
+
+  router.post('/disputes/:id', async (req, res) => {
+    const id = z.uuid('Unknown dispute').parse(req.params.id);
+    const { refund } = resolveSchema.parse(req.body);
+    await db.$transaction(async (tx) => {
+      const moved = await tx.booking.updateMany({
+        where: { id, disputedAt: { not: null }, resolvedAt: null },
+        data: { resolvedAt: new Date(), refundDue: refund },
+      });
+      if (!moved.count) throw new HttpError(409, 'That dispute is already settled');
+      await audit(tx, res.locals.user, 'dispute.resolve', id, { refund });
+    });
+    res.status(204).end();
+  });
 
   router.get('/settings', async (_req, res) => {
     res.json({ settings: await readSettings(db) });

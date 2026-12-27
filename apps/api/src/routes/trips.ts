@@ -1,16 +1,18 @@
 import type { Db, Prisma } from '@gbemi/database';
-import { documentTypes, fareLimits, tripSchema, type TripOptions, type TripSummary } from '@gbemi/validation';
-import { Router } from 'express';
+import { boardSchema, documentTypes, fareLimits, tripSchema, type Passenger, type TripOptions, type TripSummary } from '@gbemi/validation';
+import { Router, type Response } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
 import { HttpError } from '../lib/errors';
+import { freeSeats, releaseExpired } from '../lib/seats';
 import { readSettings } from '../lib/settings';
+import { absentFrom } from '../lib/waiting';
 
 const include = {
   route: true,
   stops: { include: { location: true }, orderBy: { position: 'asc' } },
   fares: { orderBy: [{ fromPosition: 'asc' }, { toPosition: 'desc' }] },
-  bookings: { where: { status: 'CONFIRMED' }, include: { passenger: true }, orderBy: { fromPosition: 'asc' } },
+  bookings: { where: { status: { in: ['CONFIRMED', 'BOARDED', 'NO_SHOW'] } }, include: { passenger: true }, orderBy: { fromPosition: 'asc' } },
 } satisfies Prisma.TripInclude;
 
 const toSummary = (t: Prisma.TripGetPayload<{ include: typeof include }>): TripSummary => ({
@@ -19,16 +21,28 @@ const toSummary = (t: Prisma.TripGetPayload<{ include: typeof include }>): TripS
   status: t.status,
   departsAt: t.departsAt.toISOString(),
   seats: t.seats,
-  stops: t.stops.map((s) => ({ name: s.location.name, expectedAt: s.expectedAt?.toISOString() ?? null })),
+  stops: t.stops.map((s) => ({
+    name: s.location.name,
+    expectedAt: s.expectedAt?.toISOString() ?? null,
+    arrivedAt: s.arrivedAt?.toISOString() ?? null,
+  })),
   fares: t.fares.map((f) => ({ fromPosition: f.fromPosition, toPosition: f.toPosition, amount: f.amountKobo / 100 })),
-  passengers: t.bookings.map((b) => ({
+  passengers: t.bookings.map((b) => {
+    const stop = t.stops[b.fromPosition]!;
+    return {
+      bookingId: b.id,
+      status: b.status as Passenger['status'],
+      fromPosition: b.fromPosition,
+      checkedIn: b.checkedInAt !== null,
+      absentFrom: stop.arrivedAt ? absentFrom(stop.expectedAt!, stop.arrivedAt, b.waitMinutes).toISOString() : null,
     name: b.passenger.fullName,
     phone: b.passenger.phone,
     seats: b.seats,
     from: t.stops[b.fromPosition]!.location.name,
     to: t.stops[b.toPosition]!.location.name,
     balance: (b.fareKobo - b.feeKobo) / 100,
-  })),
+    };
+  }),
 });
 
 const routeInclude = {
@@ -168,6 +182,9 @@ export function tripRouter(db: Db, { requireAuth, requireRole }: ReturnType<type
         data: { status: 'CANCELLED' },
       });
       if (moved.count === 0) throw new HttpError(409, 'That trip cannot be cancelled');
+      if (await tx.booking.count({ where: { tripId: id, status: 'BOARDED' } })) {
+        throw new HttpError(409, 'Passengers are already on board. End the trip instead');
+      }
       // When the driver cancels, everyone who paid gets the fee back.
       const cancelledAt = new Date();
       await tx.booking.updateMany({
@@ -178,6 +195,93 @@ export function tripRouter(db: Db, { requireAuth, requireRole }: ReturnType<type
       await tx.tripLeg.updateMany({ where: { tripId: id }, data: { seatsTaken: 0 } });
     });
     res.status(204).end();
+  });
+
+  // ---- travel day
+
+  const tripId = z.uuid('Unknown trip');
+  const bookingId = z.uuid('Unknown passenger');
+
+  async function myTrip(id: string, driverId: string) {
+    const trip = await db.trip.findFirst({ where: { id, driverId }, include });
+    if (!trip) throw new HttpError(404, 'Unknown trip');
+    return trip;
+  }
+  async function myPassenger(req: { params: Record<string, unknown> }, driverId: string) {
+    const trip = await myTrip(tripId.parse(req.params.id), driverId);
+    if (trip.status !== 'SCHEDULED') throw new HttpError(409, 'That trip is over');
+    const booking = trip.bookings.find((b) => b.id === bookingId.parse(req.params.bookingId));
+    if (!booking || booking.status !== 'CONFIRMED') throw new HttpError(409, 'That passenger is not waiting to board');
+    const stop = trip.stops[booking.fromPosition]!;
+    if (!stop.arrivedAt) throw new HttpError(409, `Mark that you have reached ${stop.location.name} first`);
+    return { trip, booking, stop, arrivedAt: stop.arrivedAt };
+  }
+  const reply = async (res: Response, id: string) => res.json({ trip: toSummary(await myTrip(id, res.locals.user.id)) });
+
+  router.post('/:id/stops/:position/arrive', async (req, res) => {
+    const id = tripId.parse(req.params.id);
+    const position = z.coerce.number().int().min(0).parse(req.params.position);
+    const trip = await myTrip(id, res.locals.user.id);
+    const stop = trip.stops[position];
+    if (trip.status !== 'SCHEDULED' || !stop?.expectedAt) throw new HttpError(409, 'Nobody boards there');
+    if (Date.now() < stop.expectedAt.getTime() - 2 * 3_600_000) {
+      throw new HttpError(409, 'You can mark arrival from 2 hours before the expected time');
+    }
+    await db.tripStop.updateMany({ where: { tripId: id, position, arrivedAt: null }, data: { arrivedAt: new Date() } });
+    await reply(res, id);
+  });
+
+  /** The passenger's PIN proves they are there and, by giving it, that the balance is settled. */
+  router.post('/:id/passengers/:bookingId/board', async (req, res) => {
+    const { pin } = boardSchema.parse(req.body);
+    const { trip, booking } = await myPassenger(req, res.locals.user.id);
+    // Count the try before checking it, so a 4-digit PIN cannot be guessed.
+    const tried = await db.booking.updateMany({
+      where: { id: booking.id, pinAttempts: { lt: 5 } },
+      data: { pinAttempts: { increment: 1 } },
+    });
+    if (!tried.count) throw new HttpError(429, 'Too many wrong PINs. Contact support');
+    if (pin !== booking.pin) throw new HttpError(400, 'That PIN is not correct');
+    const moved = await db.booking.updateMany({
+      where: { id: booking.id, status: 'CONFIRMED' },
+      data: { status: 'BOARDED', boardedAt: new Date() },
+    });
+    if (!moved.count) throw new HttpError(409, 'That booking has changed. Refresh');
+    await reply(res, trip.id);
+  });
+
+  router.post('/:id/passengers/:bookingId/absent', async (req, res) => {
+    const { trip, booking, stop, arrivedAt } = await myPassenger(req, res.locals.user.id);
+    if (new Date() < absentFrom(stop.expectedAt!, arrivedAt, booking.waitMinutes)) {
+      throw new HttpError(409, `Wait the full ${booking.waitMinutes} minutes before marking them absent`);
+    }
+    await db.$transaction(async (tx) => {
+      const moved = await tx.booking.updateMany({
+        where: { id: booking.id, status: 'CONFIRMED' },
+        data: { status: 'NO_SHOW', absentAt: new Date() },
+      });
+      // The seat can be sold again for the rest of the journey.
+      if (moved.count) await freeSeats(tx, booking);
+    });
+    await reply(res, trip.id);
+  });
+
+  router.post('/:id/complete', async (req, res) => {
+    const id = tripId.parse(req.params.id);
+    await releaseExpired(db, [id]);
+    const trip = await myTrip(id, res.locals.user.id);
+    if (new Date() < trip.departsAt || !trip.stops[0]!.arrivedAt) {
+      throw new HttpError(409, 'The trip has not started yet');
+    }
+    if (trip.bookings.some((b) => b.status === 'CONFIRMED')) {
+      throw new HttpError(409, 'Board or mark every passenger first');
+    }
+    const moved = await db.trip.updateMany({
+      where: { id, status: 'SCHEDULED' },
+      data: { status: 'COMPLETED', completedAt: new Date() },
+    });
+    if (!moved.count) throw new HttpError(409, 'That trip cannot be ended');
+    await reply(res, id);
   });
 
   return router;

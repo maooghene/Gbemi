@@ -1,12 +1,13 @@
 import { randomInt } from 'node:crypto';
 import type { Db, Prisma } from '@gbemi/database';
-import { holdSchema, rideSearchSchema, type BookingView, type PublicUser, type Ride } from '@gbemi/validation';
+import { checkInSchema, disputeSchema, holdSchema, rideSearchSchema, type BookingView, type PublicUser, type Ride } from '@gbemi/validation';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
 import { HttpError } from '../lib/errors';
 import { freeSeats, releaseExpired, takeSeats } from '../lib/seats';
 import { readSettings } from '../lib/settings';
+import { absentFrom } from '../lib/waiting';
 
 const HOUR = 3_600_000;
 const include = {
@@ -35,10 +36,22 @@ export function refundable(
   return bookedLate && inGrace && left >= b.graceCutoffHours * HOUR;
 }
 
+/** Check-in opens two hours before the driver is due. */
+const EARLY = 2 * HOUR;
+const canCheckIn = (b: Full, now = Date.now()) =>
+  b.status === 'CONFIRMED' && !b.checkedInAt && b.trip.status === 'SCHEDULED' && now >= boardingTime(b).getTime() - EARLY;
+
+/** Marked absent, or the wait is over and nobody boarded them. */
+const canDispute = (b: Full, now = Date.now()) =>
+  !b.disputedAt &&
+  b.trip.status !== 'CANCELLED' &&
+  (b.status === 'NO_SHOW' || (b.status === 'CONFIRMED' && now >= boardingTime(b).getTime() + b.waitMinutes * 60_000));
+
 function toView(b: Full): BookingView {
   const boardsAt = boardingTime(b);
   const paid = b.status === 'CONFIRMED';
   const open = (paid || b.status === 'HELD') && boardsAt > new Date();
+  const showDriver = paid || b.status === 'BOARDED' || b.status === 'NO_SHOW';
   const profile = b.trip.driver.driver;
   return {
     id: b.id,
@@ -52,8 +65,13 @@ function toView(b: Full): BookingView {
     balance: (b.fareKobo - b.feeKobo) / 100,
     holdExpiresAt: b.holdExpiresAt.toISOString(),
     pin: paid ? b.pin : null,
+    canCheckIn: canCheckIn(b),
+    checkedIn: b.checkedInAt !== null,
+    driverArrived: b.trip.stops[b.fromPosition]!.arrivedAt !== null,
+    canDispute: canDispute(b),
+    disputed: b.disputedAt !== null,
     driver:
-      paid && profile
+      showDriver && profile
         ? {
             name: b.trip.driver.fullName,
             phone: b.trip.driver.phone,
@@ -173,7 +191,7 @@ export function bookingRouter(db: Db, { requireAuth }: ReturnType<typeof createG
       if (!trip || !fare || !boardsAt || boardsAt <= new Date()) throw new HttpError(409, 'That ride is no longer available');
       if (trip.driverId === passengerId) throw new HttpError(400, 'You cannot book your own trip');
       const already = await tx.booking.findFirst({
-        where: { tripId: trip.id, passengerId, status: { in: ['HELD', 'CONFIRMED'] } },
+        where: { tripId: trip.id, passengerId, status: { in: ['HELD', 'CONFIRMED', 'BOARDED'] } },
       });
       if (already) throw new HttpError(409, 'You already have a booking on this trip. See My bookings');
       if (!(await takeSeats(tx, input, trip.seats))) throw new HttpError(409, 'Not enough seats left');
@@ -189,6 +207,7 @@ export function bookingRouter(db: Db, { requireAuth }: ReturnType<typeof createG
           freeCancelHours: rules.freeCancelHours,
           graceMinutes: rules.graceMinutes,
           graceCutoffHours: rules.graceCutoffHours,
+          waitMinutes: rules.waitMinutes,
           holdExpiresAt: new Date(Date.now() + rules.holdMinutes * 60_000),
         },
       });
@@ -225,6 +244,30 @@ export function bookingRouter(db: Db, { requireAuth }: ReturnType<typeof createG
       if (moved.count === 0) throw new HttpError(409, 'That booking cannot be cancelled. Refresh and check it');
       await freeSeats(tx, booking);
     });
+    await send(res, id);
+  });
+
+  /** "I'm here". Location is optional: a passenger who refuses it can still check in. */
+  router.post('/:id/checkin', async (req, res) => {
+    const id = bookingId.parse(req.params.id);
+    const { latitude, longitude } = checkInSchema.parse(req.body);
+    const booking = await mine(id, res.locals.user.id);
+    if (!booking.checkedInAt) {
+      if (!canCheckIn(booking)) throw new HttpError(409, 'Check-in opens 2 hours before your pick-up time');
+      await db.booking.updateMany({
+        where: { id, status: 'CONFIRMED', checkedInAt: null },
+        data: { checkedInAt: new Date(), checkInLat: latitude, checkInLng: longitude },
+      });
+    }
+    await send(res, id);
+  });
+
+  router.post('/:id/dispute', async (req, res) => {
+    const id = bookingId.parse(req.params.id);
+    const { note } = disputeSchema.parse(req.body);
+    const booking = await mine(id, res.locals.user.id);
+    if (!canDispute(booking)) throw new HttpError(409, 'There is nothing to dispute on this booking yet');
+    await db.booking.updateMany({ where: { id, disputedAt: null }, data: { disputedAt: new Date(), disputeNote: note } });
     await send(res, id);
   });
 

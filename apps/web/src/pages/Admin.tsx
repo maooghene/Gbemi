@@ -1,4 +1,4 @@
-import { ruleFields, type AdminRoute, type Settings } from '@gbemi/validation';
+import { nigeriaTime, ruleFields, type AdminRoute, type Dispute, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
@@ -65,6 +65,42 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: () => Promise<v
   );
 }
 
+function Disputes() {
+  const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    api.admin.disputes().then(setDisputes, (e: Error) => setError(e.message));
+  }, []);
+  useEffect(load, [load]);
+  const settle = (d: Dispute, refund: boolean) => {
+    if (confirm(refund ? `Refund ₦${d.fee} to ${d.passenger}?` : 'Close with no refund?')) {
+      api.admin.resolveDispute(d.bookingId, refund).then(load, (e: Error) => setError(e.message));
+    }
+  };
+  const time = (iso: string | null) => (iso ? nigeriaTime(iso) : 'never');
+  if (!disputes.length && !error) return null;
+  return (
+    <section className="mb-6 rounded-xl border border-sun bg-panel p-4 text-sm">
+      <h2 className="text-base font-semibold">Passenger complaints ({disputes.length})</h2>
+      {error && <p role="alert" className="text-danger">{error}</p>}
+      {disputes.map((d) => (
+        <article key={d.bookingId} className="mt-3 border-t border-line pt-3">
+          <p className="font-semibold">{d.passenger}, {d.passengerPhone}</p>
+          <p>Driver: {d.driver}, {d.driverPhone}</p>
+          <p>{d.journey}, due {nigeriaTime(d.boardsAt)}</p>
+          <p>Driver arrived: {time(d.driverArrivedAt)} · Passenger checked in: {time(d.checkedInAt)} · Marked absent: {time(d.markedAbsentAt)}</p>
+          {d.checkInPlace && (
+            <a className="text-sun underline" href={`https://www.google.com/maps?q=${encodeURIComponent(d.checkInPlace)}`} target="_blank" rel="noreferrer">Where they checked in</a>
+          )}
+          <p className="my-2">“{d.note}”</p>
+          <button className="btn mr-2" onClick={() => settle(d, true)}>Refund the fee</button>
+          <button className="btn-quiet" onClick={() => settle(d, false)}>No refund</button>
+        </article>
+      ))}
+    </section>
+  );
+}
+
 function Rules() {
   const [rules, setRules] = useState<Settings>();
   const [saved, setSaved] = useState(false);
@@ -118,6 +154,7 @@ export function Admin() {
       <p className="mb-6 text-sm">A route runs one way. Add the return journey as a separate route.</p>
       {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
 
+      <Disputes />
       <Rules />
 
       {routes?.map((route) => (

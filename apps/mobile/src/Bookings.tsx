@@ -1,13 +1,52 @@
 import { nigeriaTime, type BookingView } from '@gbemi/validation';
+import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { api } from './api';
 import { colors, Text } from './theme';
-import { Card, Screen, Submit, TextButton } from './ui';
+import { Card, Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
 const naira = (n: number) => `₦${n.toLocaleString('en')}`;
-const title = { HELD: 'Seat held, not yet paid', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', EXPIRED: 'Hold ran out' };
+const title = {
+  HELD: 'Seat held, not yet paid',
+  CONFIRMED: 'Confirmed',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Hold ran out',
+  BOARDED: 'On board',
+  NO_SHOW: 'Marked as did not show',
+};
+
+/** The phone's location, or nothing if it is refused or slow. */
+async function whereAmI() {
+  try {
+    const { granted } = await Location.requestForegroundPermissionsAsync();
+    if (!granted) return {};
+    const found = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+      new Promise<null>((done) => setTimeout(() => done(null), 8000)),
+    ]);
+    return found ? { latitude: found.coords.latitude, longitude: found.coords.longitude } : {};
+  } catch {
+    return {};
+  }
+}
+
+function Complaint({ id, onSent }: { id: string; onSent: () => Promise<void> }) {
+  const [note, setNote] = useState('');
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Field label="Were you there? Tell us what happened" value={note} onChangeText={setNote} autoCapitalize="sentences" multiline />
+      <Submit
+        title="Report a problem"
+        action={async () => {
+          await api.bookings.dispute(id, note);
+          await onSent();
+        }}
+      />
+    </View>
+  );
+}
 
 export function Bookings({ onBack }: { onBack: () => void }) {
   const [bookings, setBookings] = useState<BookingView[]>();
@@ -65,6 +104,19 @@ export function Bookings({ onBack }: { onBack: () => void }) {
               />
             </View>
           ) : null}
+          {b.status === 'CONFIRMED' && b.driverArrived ? <Text style={{ color: colors.sun, fontWeight: '700' }}>Your driver has arrived.</Text> : null}
+          {b.checkedIn && b.status === 'CONFIRMED' ? <Text>You told the driver you are here.</Text> : null}
+          {b.canCheckIn ? (
+            <Submit
+              title="I'm here"
+              action={async () => {
+                await api.bookings.checkIn(b.id, await whereAmI());
+                await load();
+              }}
+            />
+          ) : null}
+          {b.disputed ? <Text>Your complaint has been sent to the Gbèmí team.</Text> : null}
+          {b.canDispute ? <Complaint id={b.id} onSent={load} /> : null}
           {b.canCancel ? <TextButton title="Cancel booking" onPress={() => cancel(b)} /> : null}
         </Card>
       ))}

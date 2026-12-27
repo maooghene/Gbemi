@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { api } from './api';
 import { colors, Text } from './theme';
+import { TripDay } from './TripDay';
 import { Card, Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
@@ -125,19 +126,18 @@ export function Trips({ onBack }: { onBack: () => void }) {
       {trips?.map((t) => (
         <Card key={t.id}>
           <Text style={{ fontWeight: '700', fontSize: 16 }}>{t.routeName}</Text>
-          <Text>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'CANCELLED' ? ' · CANCELLED' : ''}</Text>
+          <Text>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'SCHEDULED' ? '' : ` · ${t.status}`}</Text>
           <Text>{t.stops.map((s) => s.name).join(' → ')}</Text>
           {t.fares.map((f) => (
             <Text key={key(f)}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount}</Text>
           ))}
-          {t.passengers.map((p) => (
-            <Text key={p.phone}>Passenger: {p.name}, {p.phone}, {p.seats} seat(s), {p.from} → {p.to}, collect ₦{p.balance}</Text>
-          ))}
+          <TripDay trip={t} onChanged={load} />
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() ? (
             <TextButton title="Cancel trip" onPress={() => cancel(t.id)} />
           ) : null}
         </Card>
       ))}
+      <TextButton title="Refresh" onPress={load} />
       {options ? <TextButton title="+ Publish a trip" onPress={() => setOpen('')} /> : null}
       <TextButton title="Back to home" onPress={onBack} />
     </Screen>

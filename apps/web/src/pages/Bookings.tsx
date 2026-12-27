@@ -4,7 +4,25 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 
 const naira = (n: number) => `₦${n.toLocaleString('en')}`;
-const title = { HELD: 'Seat held, not yet paid', CONFIRMED: 'Confirmed', CANCELLED: 'Cancelled', EXPIRED: 'Hold ran out' };
+const title = {
+  HELD: 'Seat held, not yet paid',
+  CONFIRMED: 'Confirmed',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Hold ran out',
+  BOARDED: 'On board',
+  NO_SHOW: 'Marked as did not show',
+};
+
+/** The browser's location, or nothing if it is refused or slow. */
+const whereAmI = () =>
+  new Promise<{ latitude?: number; longitude?: number }>((done) => {
+    if (!navigator.geolocation) return done({});
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => done({ latitude: coords.latitude, longitude: coords.longitude }),
+      () => done({}),
+      { timeout: 8000 },
+    );
+  });
 
 export function Bookings() {
   const [bookings, setBookings] = useState<BookingView[]>();
@@ -62,6 +80,24 @@ export function Bookings() {
                 Pretend to pay {naira(b.fee)} (test)
               </button>
             </>
+          )}
+          {b.status === 'CONFIRMED' && b.driverArrived && <p className="mt-2 font-bold text-sun">Your driver has arrived.</p>}
+          {b.checkedIn && b.status === 'CONFIRMED' && <p>You told the driver you are here.</p>}
+          {b.canCheckIn && (
+            <button className="btn mt-2 mr-4" disabled={busy} onClick={() => run(async () => api.bookings.checkIn(b.id, await whereAmI()))}>I'm here</button>
+          )}
+          {b.disputed && <p className="mt-2">Your complaint has been sent to the Gbèmí team.</p>}
+          {b.canDispute && (
+            <button
+              className="mt-2 mr-4 text-danger underline"
+              disabled={busy}
+              onClick={() => {
+                const note = prompt('What happened?');
+                if (note) void run(() => api.bookings.dispute(b.id, note));
+              }}
+            >
+              I was there. Report a problem
+            </button>
           )}
           {b.canCancel && (
             <button className="mt-2 text-danger underline" disabled={busy} onClick={() => cancel(b)}>Cancel booking</button>

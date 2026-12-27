@@ -16,7 +16,12 @@ for (const [name, url] of Object.entries(targets)) {
     const row = await db.auditLog.create({ data: { actor: 'cli', action: 'db.check' } });
     const found = await db.auditLog.findUnique({ where: { id: row.id } });
     await db.auditLog.delete({ where: { id: row.id } });
-    console.log(`${name}: ${found ? 'write, read and delete OK' : 'row not found'} (${new URL(url).hostname})`);
+    // The app reads database times as UTC, so the database must be set to it.
+    const [zone] = await db.$queryRaw<{ TimeZone: string }[]>`SHOW timezone`;
+    if (!['UTC', 'GMT', 'Etc/UTC'].includes(zone!.TimeZone)) {
+      throw new Error(`database time zone is ${zone!.TimeZone}; set it to UTC or times will be wrong`);
+    }
+    console.log(`${name}: ${found ? 'write, read, delete and UTC time OK' : 'row not found'} (${new URL(url).hostname})`);
   } catch (error) {
     console.error(`${name}: failed`, error instanceof Error ? error.message : error);
     process.exitCode = 1;

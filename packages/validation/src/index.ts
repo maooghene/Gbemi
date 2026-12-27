@@ -181,6 +181,7 @@ const whole = (min: number, max: number) =>
 export const ruleFields = [
   { key: 'fareBandPercent', label: 'How far drivers may move from a suggested fare (%)', start: 50, min: 0, max: 90 },
   { key: 'bookingFeePercent', label: 'Booking fee (% of the fare)', start: 10, min: 1, max: 30 },
+  { key: 'waitMinutes', label: 'Minutes a driver waits for a passenger', start: 15, min: 1, max: 60 },
   { key: 'holdMinutes', label: 'Minutes to pay for a held seat', start: 10, min: 2, max: 60 },
   { key: 'freeCancelHours', label: 'Free cancellation until this many hours before boarding', start: 24, min: 0, max: 168 },
   { key: 'graceMinutes', label: 'Late booking: minutes to cancel for a refund', start: 30, min: 0, max: 120 },
@@ -233,10 +234,10 @@ export interface TripOptions {
 export interface TripSummary {
   id: string;
   routeName: string;
-  status: 'SCHEDULED' | 'CANCELLED';
+  status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
   departsAt: string;
   seats: number;
-  stops: { name: string; expectedAt: string | null }[];
+  stops: { name: string; expectedAt: string | null; arrivedAt: string | null }[];
   fares: { fromPosition: number; toPosition: number; amount: number }[];
   /** People who have paid the booking fee */
   passengers: Passenger[];
@@ -289,7 +290,12 @@ export interface Ride {
 
 export interface BookingView {
   id: string;
-  status: 'HELD' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
+  status: BookingStatus;
+  canCheckIn: boolean;
+  checkedIn: boolean;
+  driverArrived: boolean;
+  canDispute: boolean;
+  disputed: boolean;
   from: string;
   to: string;
   boardsAt: string;
@@ -308,6 +314,12 @@ export interface BookingView {
 }
 
 export interface Passenger {
+  bookingId: string;
+  status: 'CONFIRMED' | 'BOARDED' | 'NO_SHOW';
+  fromPosition: number;
+  checkedIn: boolean;
+  /** When "did not show" unlocks. Empty until the driver marks arrival. */
+  absentFrom: string | null;
   name: string;
   phone: string;
   seats: number;
@@ -315,4 +327,32 @@ export interface Passenger {
   to: string;
   /** Still to be collected, in naira */
   balance: number;
+}
+
+export type BookingStatus = 'HELD' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED' | 'BOARDED' | 'NO_SHOW';
+
+export const checkInSchema = z.object({
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
+});
+export type CheckInInput = z.infer<typeof checkInSchema>;
+export const boardSchema = z.object({ pin: z.string().regex(/^\d{4}$/, 'The PIN has 4 digits') });
+export const disputeSchema = z.object({ note: z.string().trim().min(5, 'Say what happened').max(500) });
+export const resolveSchema = z.object({ refund: z.boolean() });
+
+export interface Dispute {
+  bookingId: string;
+  passenger: string;
+  passengerPhone: string;
+  driver: string;
+  driverPhone: string;
+  journey: string;
+  boardsAt: string;
+  driverArrivedAt: string | null;
+  checkedInAt: string | null;
+  /** "latitude, longitude" where the passenger checked in, if shared */
+  checkInPlace: string | null;
+  markedAbsentAt: string | null;
+  note: string;
+  fee: number;
 }

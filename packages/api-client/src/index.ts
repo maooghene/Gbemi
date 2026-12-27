@@ -1,4 +1,4 @@
-import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, CheckInInput, Dispute, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -105,12 +105,21 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
       hold: async (input: HoldInput) => (await authed<{ booking: BookingView }>('POST', '/bookings', input)).booking,
       pay: async (id: string) => (await authed<{ booking: BookingView }>('POST', `/bookings/${id}/pay`)).booking,
       cancel: async (id: string) => (await authed<{ booking: BookingView }>('POST', `/bookings/${id}/cancel`)).booking,
+      checkIn: async (id: string, at: CheckInInput) =>
+        (await authed<{ booking: BookingView }>('POST', `/bookings/${id}/checkin`, at)).booking,
+      dispute: async (id: string, note: string) =>
+        (await authed<{ booking: BookingView }>('POST', `/bookings/${id}/dispute`, { note })).booking,
     },
     trips: {
       options: async () => (await authed<{ options: TripOptions }>('GET', '/trips/options')).options,
       list: async () => (await authed<{ trips: TripSummary[] }>('GET', '/trips')).trips,
       publish: async (input: TripInput) => (await authed<{ trip: TripSummary }>('POST', '/trips', input)).trip,
       cancel: (id: string) => authed<void>('POST', `/trips/${id}/cancel`),
+      arrive: (id: string, position: number) => authed<unknown>('POST', `/trips/${id}/stops/${position}/arrive`),
+      board: (id: string, bookingId: string, pin: string) =>
+        authed<unknown>('POST', `/trips/${id}/passengers/${bookingId}/board`, { pin }),
+      absent: (id: string, bookingId: string) => authed<unknown>('POST', `/trips/${id}/passengers/${bookingId}/absent`),
+      complete: (id: string) => authed<unknown>('POST', `/trips/${id}/complete`),
     },
     reviews: {
       list: async () => (await authed<{ applications: ReviewItem[] }>('GET', '/reviews')).applications,
@@ -118,6 +127,8 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
       decide: (userId: string, input: ReviewInput) => authed<void>('POST', `/reviews/${userId}`, input),
     },
     admin: {
+      disputes: async () => (await authed<{ disputes: Dispute[] }>('GET', '/admin/disputes')).disputes,
+      resolveDispute: (id: string, refund: boolean) => authed<void>('POST', `/admin/disputes/${id}`, { refund }),
       settings: async () => (await authed<{ settings: Settings }>('GET', '/admin/settings')).settings,
       saveSettings: async (input: Settings) => (await authed<{ settings: Settings }>('PUT', '/admin/settings', input)).settings,
       routes: async () => (await authed<{ routes: AdminRoute[] }>('GET', '/admin/routes')).routes,

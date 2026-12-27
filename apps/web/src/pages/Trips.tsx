@@ -2,6 +2,7 @@ import { fareLimits, nigeriaTime, nigeriaTomorrow, type TripOptions, type TripSu
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { TripDay } from '../TripDay';
 import { Field, Form } from '../ui';
 
 function Publish({ options, onPublished }: { options: TripOptions; onPublished: () => Promise<void> }) {
@@ -104,19 +105,12 @@ export function Trips() {
       {trips?.map((t) => (
         <article key={t.id} className="mb-3 rounded-2xl border border-line bg-panel p-4 text-sm">
           <h2 className="text-base font-semibold">{t.routeName}</h2>
-          <p>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'CANCELLED' ? ' · CANCELLED' : ''}</p>
+          <p>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'SCHEDULED' ? '' : ` · ${t.status}`}</p>
           <p className="text-muted">{t.stops.map((s) => s.name).join(' → ')}</p>
           {t.fares.map((f) => (
             <p key={`${f.fromPosition}-${f.toPosition}`}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount.toLocaleString('en')}</p>
           ))}
-          {t.passengers.length > 0 && (
-            <div className="mt-2">
-              <p className="font-semibold">Passengers</p>
-              {t.passengers.map((p) => (
-                <p key={p.phone}>{p.name}, {p.phone}: {p.seats} × {p.from} → {p.to}, collect ₦{p.balance.toLocaleString('en')}</p>
-              ))}
-            </div>
-          )}
+          <TripDay trip={t} onChanged={load} />
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() && (
             <button className="mt-2 text-danger underline" onClick={() => cancel(t.id)}>Cancel trip</button>
           )}

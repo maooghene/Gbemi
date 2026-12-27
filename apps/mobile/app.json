@@ -13,6 +13,7 @@
     "plugins": [
       "expo-secure-store",
       "expo-font",
+      ["expo-location", { "locationWhenInUsePermission": "Gbèmí records where you are when you tap I'm here." }],
       ["expo-image-picker", { "photosPermission": "Gbèmí needs your photos so you can upload driver documents." }]
     ]
   }

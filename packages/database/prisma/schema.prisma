@@ -192,6 +192,7 @@ model Setting {
 enum TripStatus {
   SCHEDULED
   CANCELLED
+  COMPLETED
 }
 
 model Trip {
@@ -202,6 +203,7 @@ model Trip {
   departsAt DateTime   @db.Timestamptz
   seats     Int
   createdAt DateTime   @default(now()) @db.Timestamptz
+  completedAt DateTime? @db.Timestamptz
   driver    User       @relation(fields: [driverId], references: [id], onDelete: Cascade)
   route     Route      @relation(fields: [routeId], references: [id])
   stops     TripStop[]
@@ -220,6 +222,8 @@ model TripStop {
   locationId String    @db.Uuid
   /// Empty for the last stop, where nobody boards
   expectedAt DateTime? @db.Timestamptz
+  /// When the driver said they reached this stop
+  arrivedAt  DateTime? @db.Timestamptz
   trip       Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
   location   Location  @relation(fields: [locationId], references: [id])
 
@@ -251,6 +255,8 @@ enum BookingStatus {
   CONFIRMED
   CANCELLED
   EXPIRED
+  BOARDED
+  NO_SHOW
 }
 
 model Booking {
@@ -276,6 +282,17 @@ model Booking {
   cancelledAt     DateTime?     @db.Timestamptz
   refundDue       Boolean       @default(false)
   createdAt       DateTime      @default(now()) @db.Timestamptz
+  /// How long the driver must wait, as the rule was when the seat was taken
+  waitMinutes     Int           @default(15)
+  checkedInAt     DateTime?     @db.Timestamptz
+  checkInLat      Float?
+  checkInLng      Float?
+  pinAttempts     Int           @default(0)
+  boardedAt       DateTime?     @db.Timestamptz
+  absentAt        DateTime?     @db.Timestamptz
+  disputedAt      DateTime?     @db.Timestamptz
+  disputeNote     String?
+  resolvedAt      DateTime?     @db.Timestamptz
   trip            Trip          @relation(fields: [tripId], references: [id], onDelete: Cascade)
   passenger       User          @relation(fields: [passengerId], references: [id], onDelete: Cascade)
 
