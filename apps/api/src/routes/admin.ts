@@ -1,9 +1,10 @@
 import { Prisma, type Db } from '@gbemi/database';
-import { faresSchema, resolveSchema, routeSchema, settingsSchema, type AdminRoute, type Dispute, type PublicUser } from '@gbemi/validation';
+import { faresSchema, resolveIncidentSchema, resolveSchema, routeSchema, settingsSchema, type AdminRoute, type Dispute, type IncidentView, type PublicUser } from '@gbemi/validation';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
 import { HttpError } from '../lib/errors';
+import { journeyOf, placeOf } from '../lib/incidents';
 import { readSettings } from '../lib/settings';
 
 const idSchema = z.uuid('Unknown route');
@@ -46,6 +47,50 @@ export function adminRouter(db: Db, { requireAuth, requireRole }: ReturnType<typ
   const load = async (id: string) => toAdminRoute(await db.route.findUniqueOrThrow({ where: { id }, include }));
   const audit = (tx: Prisma.TransactionClient, user: PublicUser, action: string, targetId: string, detail: object) =>
     tx.auditLog.create({ data: { actor: user.id, action, targetId, detail } });
+
+  /** Open panic alerts first, then reports, oldest first. */
+  router.get('/incidents', async (_req, res) => {
+    const rows = await db.incident.findMany({
+      where: { resolvedAt: null },
+      include: { user: { include: { contacts: true } } },
+      orderBy: [{ kind: 'asc' }, { createdAt: 'asc' }],
+      take: 50,
+    });
+    const incidents: IncidentView[] = await Promise.all(
+      rows.map(async (i) => {
+        const trip = await journeyOf(db, i);
+        return {
+          id: i.id,
+          kind: i.kind,
+          name: i.user.fullName,
+          phone: i.user.phone,
+          createdAt: i.createdAt.toISOString(),
+          note: i.note,
+          journey: trip?.journey ?? null,
+          driver: trip ? `${trip.driver}, ${trip.driverPhone}` : null,
+          vehicle: trip?.vehicle ? `${trip.vehicle}, ${trip.plate}` : null,
+          safeAt: i.safeAt?.toISOString() ?? null,
+          location: placeOf(i),
+          contacts: i.user.contacts.map(({ id, name, phone }) => ({ id, name, phone })),
+        };
+      }),
+    );
+    res.json({ incidents });
+  });
+
+  router.post('/incidents/:id/resolve', async (req, res) => {
+    const id = z.uuid('Unknown alert').parse(req.params.id);
+    const { resolution } = resolveIncidentSchema.parse(req.body);
+    await db.$transaction(async (tx) => {
+      const moved = await tx.incident.updateMany({
+        where: { id, resolvedAt: null },
+        data: { resolvedAt: new Date(), resolvedById: res.locals.user.id, resolution },
+      });
+      if (!moved.count) throw new HttpError(409, 'That alert is already closed');
+      await audit(tx, res.locals.user, 'incident.resolve', id, { resolution });
+    });
+    res.status(204).end();
+  });
 
   router.get('/disputes', async (_req, res) => {
     const rows = await db.booking.findMany({

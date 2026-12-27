@@ -38,6 +38,9 @@ model User {
   sessions Session[]
   otpCodes OtpCode[]
   driver   DriverProfile?
+  contacts  EmergencyContact[]
+  incidents Incident[]
+  shares    ShareLink[]
   trips    Trip[]
   bookings Booking[]
 }
@@ -298,4 +301,53 @@ model Booking {
 
   @@index([tripId, status])
   @@index([passengerId, createdAt])
+}
+
+model EmergencyContact {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  name      String
+  phone     String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, phone])
+}
+
+enum IncidentKind {
+  PANIC
+  REPORT
+}
+
+model Incident {
+  id           String       @id @default(uuid()) @db.Uuid
+  userId       String       @db.Uuid
+  kind         IncidentKind
+  /// What the person was doing. Kept even if the trip is later removed.
+  tripId       String?      @db.Uuid
+  bookingId    String?      @db.Uuid
+  note         String?
+  latitude     Float?
+  longitude    Float?
+  locatedAt    DateTime?    @db.Timestamptz
+  safeAt       DateTime?    @db.Timestamptz
+  resolvedAt   DateTime?    @db.Timestamptz
+  resolvedById String?      @db.Uuid
+  resolution   String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([resolvedAt, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// A link anyone holding it can open, until it expires
+model ShareLink {
+  token      String   @id
+  userId     String   @db.Uuid
+  tripId     String?  @db.Uuid
+  bookingId  String?  @db.Uuid
+  incidentId String?  @db.Uuid
+  expiresAt  DateTime @db.Timestamptz
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

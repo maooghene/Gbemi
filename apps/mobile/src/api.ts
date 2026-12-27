@@ -12,3 +12,7 @@ export const api = createApiClient({
     set: (token) => (token ? SecureStore.setItemAsync(KEY, token) : SecureStore.deleteItemAsync(KEY)),
   },
 });
+
+/** Where the website is, for links people open in a browser. */
+export const webUrl =
+  process.env.EXPO_PUBLIC_WEB_URL ?? (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000').replace(/:4000$/, ':5173');

@@ -10,6 +10,7 @@ import { colors, display, Text } from './theme';
 import { Driver } from './Driver';
 import { Bookings } from './Bookings';
 import { Rides } from './Rides';
+import { Safety } from './Safety';
 import { Trips } from './Trips';
 import { Reviews } from './Reviews';
 import { Card, Field, Screen, Submit, TextButton, Tile } from './ui';
@@ -82,7 +83,7 @@ function Verify({ user, onUser }: { user: PublicUser; onUser: OnUser }) {
 export default function App() {
   const [user, setUser] = useState<PublicUser | null | undefined>(undefined);
   const [error, setError] = useState('');
-  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'trips' | 'reviews' | 'rides' | 'bookings'>('home');
+  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'trips' | 'reviews' | 'rides' | 'bookings' | 'safety'>('home');
   const goHome = useCallback(() => setPage('home'), []);
   // If the font cannot load, the system font is used.
   const [fontsReady, fontError] = useFonts({ [display]: Fraunces_600SemiBold });
@@ -109,6 +110,7 @@ export default function App() {
   else if (page === 'trips') screen = <Trips onBack={goHome} />;
   else if (page === 'rides') screen = <Rides onBack={goHome} onHeld={() => setPage('bookings')} />;
   else if (page === 'bookings') screen = <Bookings onBack={goHome} />;
+  else if (page === 'safety') screen = <Safety onBack={goHome} />;
   else if (page === 'reviews') screen = <Reviews onBack={goHome} />;
   else {
     const isAdmin = user.roles.includes('PLATFORM_ADMIN');
@@ -119,6 +121,7 @@ export default function App() {
           <RoadMap />
           <Submit title="Find a ride" action={async () => setPage('rides')} />
         </Card>
+        <Tile title="Safety and SOS" text="Emergency button, contacts and reports" onPress={() => setPage('safety')} />
         <Tile title="My bookings" text="Your seats and boarding PINs" onPress={() => setPage('bookings')} />
         <Tile title="Drive with Gbèmí" text="Your vehicle and documents" onPress={() => setPage('drive')} />
         <Tile title="My trips (drivers)" text="Publish trips and see passengers" onPress={() => setPage('trips')} />

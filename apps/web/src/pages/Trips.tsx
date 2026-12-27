@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { TripDay } from '../TripDay';
+import { ShareTrip } from '../ShareTrip';
 import { Field, Form } from '../ui';
 
 function Publish({ options, onPublished }: { options: TripOptions; onPublished: () => Promise<void> }) {
@@ -111,6 +112,7 @@ export function Trips() {
             <p key={`${f.fromPosition}-${f.toPosition}`}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount.toLocaleString('en')}</p>
           ))}
           <TripDay trip={t} onChanged={load} />
+          {t.status === 'SCHEDULED' && <ShareTrip tripId={t.id} />}
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() && (
             <button className="mt-2 text-danger underline" onClick={() => cancel(t.id)}>Cancel trip</button>
           )}

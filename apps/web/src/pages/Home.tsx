@@ -6,6 +6,7 @@ import { RoadMap } from '../RoadMap';
 export function Home({ user, onSignOut }: { user: PublicUser; onSignOut: () => void }) {
   const isAdmin = user.roles.includes('PLATFORM_ADMIN');
   const tiles = [
+    ['/safety', 'Safety and SOS', 'Emergency button, contacts and reports'],
     ['/bookings', 'My bookings', 'Your seats and boarding PINs'],
     ['/drive', 'Drive with Gbèmí', 'Your vehicle and documents'],
     ['/trips', 'My trips (drivers)', 'Publish trips and see passengers'],

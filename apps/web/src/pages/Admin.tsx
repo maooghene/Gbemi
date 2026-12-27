@@ -1,4 +1,4 @@
-import { nigeriaTime, ruleFields, type AdminRoute, type Dispute, type Settings } from '@gbemi/validation';
+import { nigeriaTime, ruleFields, type AdminRoute, type Dispute, type IncidentView, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
@@ -62,6 +62,54 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: () => Promise<v
       ))}
       {saved && <p role="status" className="mb-3 text-sm text-sun">Fares saved.</p>}
     </Form>
+  );
+}
+
+function Alerts() {
+  const [incidents, setIncidents] = useState<IncidentView[]>([]);
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    api.admin.incidents().then(
+      (list) => {
+        setIncidents(list);
+        setError('');
+      },
+      (e: Error) => setError(e.message),
+    );
+  }, []);
+  // New alerts appear while this page stays open.
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 20_000);
+    return () => clearInterval(timer);
+  }, [load]);
+  const close = (i: IncidentView) => {
+    const resolution = prompt('What was done?');
+    if (resolution) api.admin.resolveIncident(i.id, resolution).then(load, (e: Error) => setError(e.message));
+  };
+  if (!incidents.length && !error) return null;
+  return (
+    <section className="mb-6 text-sm">
+      <h2 className="text-base font-semibold">Alerts and reports ({incidents.length})</h2>
+      {error && <p role="alert" className="text-danger">{error}</p>}
+      {incidents.map((i) => (
+        <article key={i.id} className={`mt-3 rounded-xl border bg-panel p-4 ${i.kind === 'PANIC' ? 'border-2 border-danger' : 'border-line'}`}>
+          <p className="font-bold">{i.kind === 'PANIC' ? 'EMERGENCY' : 'Report'}: {i.name}, {i.phone}</p>
+          <p>{nigeriaTime(i.createdAt)}{i.safeAt ? ` · They said they are safe at ${nigeriaTime(i.safeAt)}` : ''}</p>
+          {i.note && <p className="my-1">“{i.note}”</p>}
+          {i.journey && <p>{i.journey}. Driver: {i.driver}. {i.vehicle}</p>}
+          {i.location && (
+            <a className="text-sun underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${i.location.latitude},${i.location.longitude}`}>
+              Last location ({nigeriaTime(i.location.at)})
+            </a>
+          )}
+          {i.contacts.map((c) => (
+            <p key={c.id}>Contact: {c.name}, {c.phone}</p>
+          ))}
+          <button className="btn-quiet mt-2" onClick={() => close(i)}>Close with a note</button>
+        </article>
+      ))}
+    </section>
   );
 }
 
@@ -154,6 +202,7 @@ export function Admin() {
       <p className="mb-6 text-sm">A route runs one way. Add the return journey as a separate route.</p>
       {error && <p role="alert" className="mb-4 text-sm text-danger">{error}</p>}
 
+      <Alerts />
       <Disputes />
       <Rules />
 

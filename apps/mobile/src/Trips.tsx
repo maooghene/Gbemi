@@ -4,6 +4,7 @@ import { Alert, View } from 'react-native';
 import { api } from './api';
 import { colors, Text } from './theme';
 import { TripDay } from './TripDay';
+import { ShareTrip } from './ShareTrip';
 import { Card, Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
 
@@ -132,6 +133,7 @@ export function Trips({ onBack }: { onBack: () => void }) {
             <Text key={key(f)}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount}</Text>
           ))}
           <TripDay trip={t} onChanged={load} />
+          {t.status === 'SCHEDULED' ? <ShareTrip tripId={t.id} /> : null}
           {t.status === 'SCHEDULED' && Date.parse(t.departsAt) > Date.now() ? (
             <TextButton title="Cancel trip" onPress={() => cancel(t.id)} />
           ) : null}

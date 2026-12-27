@@ -1,8 +1,9 @@
 import { nigeriaTime, type BookingView } from '@gbemi/validation';
-import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { api } from './api';
+import { whereAmI } from './location';
+import { ShareTrip } from './ShareTrip';
 import { colors, Text } from './theme';
 import { Card, Field, Screen, Submit, TextButton } from './ui';
 import { useBack } from './useBack';
@@ -16,21 +17,6 @@ const title = {
   BOARDED: 'On board',
   NO_SHOW: 'Marked as did not show',
 };
-
-/** The phone's location, or nothing if it is refused or slow. */
-async function whereAmI() {
-  try {
-    const { granted } = await Location.requestForegroundPermissionsAsync();
-    if (!granted) return {};
-    const found = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-      new Promise<null>((done) => setTimeout(() => done(null), 8000)),
-    ]);
-    return found ? { latitude: found.coords.latitude, longitude: found.coords.longitude } : {};
-  } catch {
-    return {};
-  }
-}
 
 function Complaint({ id, onSent }: { id: string; onSent: () => Promise<void> }) {
   const [note, setNote] = useState('');
@@ -117,6 +103,7 @@ export function Bookings({ onBack }: { onBack: () => void }) {
           ) : null}
           {b.disputed ? <Text>Your complaint has been sent to the Gbèmí team.</Text> : null}
           {b.canDispute ? <Complaint id={b.id} onSent={load} /> : null}
+          {b.status === 'CONFIRMED' || b.status === 'BOARDED' ? <ShareTrip bookingId={b.id} /> : null}
           {b.canCancel ? <TextButton title="Cancel booking" onPress={() => cancel(b)} /> : null}
         </Card>
       ))}

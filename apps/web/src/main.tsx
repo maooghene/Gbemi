@@ -10,6 +10,8 @@ import { Bookings } from './pages/Bookings';
 import { Rides } from './pages/Rides';
 import { Trips } from './pages/Trips';
 import { Reviews } from './pages/Reviews';
+import { Safety } from './pages/Safety';
+import { Track } from './pages/Track';
 import { Home } from './pages/Home';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
@@ -63,6 +65,7 @@ function App() {
       <Route path="/trips" element={<Trips />} />
       <Route path="/rides" element={<Rides />} />
       <Route path="/bookings" element={<Bookings />} />
+      <Route path="/safety" element={<Safety />} />
       <Route path="*" element={home} />
     </Routes>
   );
@@ -71,7 +74,11 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <Routes>
+        {/* Shared links open for anyone, signed in or not. */}
+        <Route path="/track/:token" element={<Track />} />
+        <Route path="*" element={<App />} />
+      </Routes>
     </BrowserRouter>
   </StrictMode>,
 );

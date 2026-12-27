@@ -1,4 +1,4 @@
-import { nigeriaTime, ruleFields, type AdminRoute, type Dispute, type Settings } from '@gbemi/validation';
+import { nigeriaTime, ruleFields, type AdminRoute, type Dispute, type IncidentView, type Settings } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, BackHandler, Linking, Switch, View } from 'react-native';
 import { api } from './api';
@@ -86,6 +86,61 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: (route: AdminRo
 }
 
 const heading = { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 12 } as const;
+
+function Alerts() {
+  const [incidents, setIncidents] = useState<IncidentView[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+  const load = useCallback(() => {
+    api.admin.incidents().then(
+      (list) => {
+        setIncidents(list);
+        setError('');
+      },
+      (e: Error) => setError(e.message),
+    );
+  }, []);
+  // New alerts appear while this screen stays open.
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 20_000);
+    return () => clearInterval(timer);
+  }, [load]);
+  const map = (at: { latitude: number; longitude: number }) => `https://www.google.com/maps?q=${at.latitude},${at.longitude}`;
+  if (!incidents.length && !error) return null;
+  return (
+    <View style={{ marginTop: 24 }}>
+      <Text style={heading}>Alerts and reports ({incidents.length})</Text>
+      {error ? <Text style={{ color: colors.danger }}>{error}</Text> : null}
+      {incidents.map((i) => (
+        <Card key={i.id}>
+          <Text style={{ fontWeight: '700', color: i.kind === 'PANIC' ? colors.danger : colors.cream }}>
+            {i.kind === 'PANIC' ? 'EMERGENCY' : 'Report'}: {i.name}
+          </Text>
+          <Text>{nigeriaTime(i.createdAt)}</Text>
+          {i.safeAt ? <Text>They said they are safe at {nigeriaTime(i.safeAt)}</Text> : null}
+          {i.note ? <Text>“{i.note}”</Text> : null}
+          {i.journey ? <Text>{i.journey}. Driver: {i.driver}. {i.vehicle}</Text> : null}
+          <TextButton title={`Call ${i.phone}`} onPress={() => void Linking.openURL(`tel:${i.phone}`)} />
+          {i.contacts.map((c) => (
+            <TextButton key={c.id} title={`Call contact ${c.name}`} onPress={() => void Linking.openURL(`tel:${c.phone}`)} />
+          ))}
+          {i.location ? (
+            <TextButton title={`Last location (${nigeriaTime(i.location.at)})`} onPress={() => void Linking.openURL(map(i.location!))} />
+          ) : null}
+          <Field label="What was done?" value={notes[i.id] ?? ''} onChangeText={(v) => setNotes((n) => ({ ...n, [i.id]: v }))} multiline />
+          <Submit
+            title="Close"
+            action={async () => {
+              await api.admin.resolveIncident(i.id, notes[i.id] ?? '');
+              load();
+            }}
+          />
+        </Card>
+      ))}
+    </View>
+  );
+}
 
 function Disputes() {
   const [disputes, setDisputes] = useState<Dispute[]>([]);
@@ -222,6 +277,7 @@ export function Admin({ onBack }: { onBack: () => void }) {
         <TextButton key={r.id} title={`${r.name} (${r.stops.length} stops${r.active ? '' : ', inactive'})`} onPress={() => setOpen(r.id)} />
       ))}
       <TextButton title="+ Add a route" onPress={() => setOpen('new')} />
+      <Alerts />
       <Disputes />
       <Rules />
       <TextButton title="Back to home" onPress={onBack} />

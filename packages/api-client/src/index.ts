@@ -1,4 +1,4 @@
-import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, CheckInInput, Dispute, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, CheckInInput, Contact, IncidentView, PanicAlert, SharedView, Dispute, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -95,6 +95,22 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
         (await authed<Mine>('PUT', `/driver/documents/${type}`, input)).application,
       submit: async () => (await authed<Mine>('POST', '/driver/submit')).application,
     },
+    safety: {
+      contacts: async () => (await authed<{ contacts: Contact[] }>('GET', '/safety/contacts')).contacts,
+      addContact: async (input: { name: string; phone: string }) =>
+        (await authed<{ contacts: Contact[] }>('POST', '/safety/contacts', input)).contacts,
+      removeContact: async (id: string) =>
+        (await authed<{ contacts: Contact[] }>('DELETE', `/safety/contacts/${id}`)).contacts,
+      share: async (input: { bookingId?: string; tripId?: string }) =>
+        (await authed<{ path: string }>('POST', '/safety/share', input)).path,
+      current: async () => (await authed<{ alert: PanicAlert | null }>('GET', '/safety/current')).alert,
+      panic: async (at: CheckInInput) => (await authed<{ alert: PanicAlert }>('POST', '/safety/panic', at)).alert,
+      locate: (id: string, at: CheckInInput) => authed<void>('POST', `/safety/incidents/${id}/location`, at),
+      safe: (id: string) => authed<void>('POST', `/safety/incidents/${id}/safe`),
+      report: (note: string) => authed<unknown>('POST', '/safety/reports', { note }),
+      shared: async (token: string) =>
+        (await send<{ view: SharedView }>('GET', `/share/${encodeURIComponent(token)}`)).view,
+    },
     rides: {
       places: async () => (await authed<{ places: Place[] }>('GET', '/rides/places')).places,
       search: async (q: RideSearch) =>
@@ -127,6 +143,9 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
       decide: (userId: string, input: ReviewInput) => authed<void>('POST', `/reviews/${userId}`, input),
     },
     admin: {
+      incidents: async () => (await authed<{ incidents: IncidentView[] }>('GET', '/admin/incidents')).incidents,
+      resolveIncident: (id: string, resolution: string) =>
+        authed<void>('POST', `/admin/incidents/${id}/resolve`, { resolution }),
       disputes: async () => (await authed<{ disputes: Dispute[] }>('GET', '/admin/disputes')).disputes,
       resolveDispute: (id: string, refund: boolean) => authed<void>('POST', `/admin/disputes/${id}`, { refund }),
       settings: async () => (await authed<{ settings: Settings }>('GET', '/admin/settings')).settings,

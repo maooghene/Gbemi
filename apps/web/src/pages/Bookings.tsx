@@ -2,6 +2,8 @@ import { nigeriaTime, type BookingView } from '@gbemi/validation';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { whereAmI } from '../location';
+import { ShareTrip } from '../ShareTrip';
 
 const naira = (n: number) => `₦${n.toLocaleString('en')}`;
 const title = {
@@ -13,16 +15,6 @@ const title = {
   NO_SHOW: 'Marked as did not show',
 };
 
-/** The browser's location, or nothing if it is refused or slow. */
-const whereAmI = () =>
-  new Promise<{ latitude?: number; longitude?: number }>((done) => {
-    if (!navigator.geolocation) return done({});
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => done({ latitude: coords.latitude, longitude: coords.longitude }),
-      () => done({}),
-      { timeout: 8000 },
-    );
-  });
 
 export function Bookings() {
   const [bookings, setBookings] = useState<BookingView[]>();
@@ -99,6 +91,7 @@ export function Bookings() {
               I was there. Report a problem
             </button>
           )}
+          {(b.status === 'CONFIRMED' || b.status === 'BOARDED') && <ShareTrip bookingId={b.id} />}
           {b.canCancel && (
             <button className="mt-2 text-danger underline" disabled={busy} onClick={() => cancel(b)}>Cancel booking</button>
           )}

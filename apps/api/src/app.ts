@@ -14,6 +14,7 @@ import { authRouter } from './routes/auth';
 import { driverRouter, reviewRouter } from './routes/driver';
 import { tripRouter } from './routes/trips';
 import { bookingRouter, rideRouter } from './routes/rides';
+import { safetyRouter, sharedRouter } from './routes/safety';
 import { localFileStore, type FileStore } from './lib/files';
 import { simulatedIdentityCheck } from './lib/identity';
 
@@ -38,6 +39,9 @@ export function createApp(db: Db, config: Config, sender: CodeSender, files: Fil
   app.use('/v1/bookings', bookingRouter(db, guards));
   app.use('/v1/trips', tripRouter(db, guards));
   app.use('/v1/reviews', reviewRouter(db, guards, files));
+  const webUrl = config.WEB_ORIGINS.split(',')[0]!.trim();
+  app.use('/v1/safety', safetyRouter(db, guards, sender, webUrl));
+  app.use('/v1/share', sharedRouter(db));
   app.use('/v1/admin', adminRouter(db, guards));
 
   app.use((_req, res) => {

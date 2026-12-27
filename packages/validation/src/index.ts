@@ -356,3 +356,64 @@ export interface Dispute {
   note: string;
   fee: number;
 }
+
+export const contactSchema = z.object({
+  name: z.string().trim().min(2, 'Enter their name').max(60),
+  phone: z.string().trim().min(7, 'Enter their phone number').max(20),
+});
+export const whereSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+export const shareSchema = z
+  .object({ bookingId: z.uuid().optional(), tripId: z.uuid().optional() })
+  .refine((s) => !!s.bookingId !== !!s.tripId, 'Choose one trip to share');
+export const reportSchema = z.object({
+  note: z.string().trim().min(10, 'Tell us what happened, in at least 10 characters').max(1000),
+  bookingId: z.uuid().optional(),
+  tripId: z.uuid().optional(),
+});
+export const resolveIncidentSchema = z.object({ resolution: z.string().trim().min(3, 'Say what was done').max(500) });
+
+export interface Contact {
+  id: string;
+  name: string;
+  phone: string;
+}
+
+export interface PanicAlert {
+  id: string;
+  /** Path of the page contacts can open, starting with /track/ */
+  path: string;
+  contacts: number;
+  /** False while no SMS provider is connected: nobody has been texted */
+  smsSent: boolean;
+  createdAt: string;
+}
+
+export interface SharedView {
+  name: string;
+  state: 'trip' | 'alert' | 'safe';
+  journey: string | null;
+  boardsAt: string | null;
+  tripStatus: string | null;
+  driver: string | null;
+  vehicle: string | null;
+  plate: string | null;
+  location: { latitude: number; longitude: number; at: string } | null;
+}
+
+export interface IncidentView {
+  id: string;
+  kind: 'PANIC' | 'REPORT';
+  name: string;
+  phone: string;
+  createdAt: string;
+  note: string | null;
+  journey: string | null;
+  driver: string | null;
+  vehicle: string | null;
+  safeAt: string | null;
+  location: { latitude: number; longitude: number; at: string } | null;
+  contacts: Contact[];
+}
