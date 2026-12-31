@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
   type TextInputProps,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Logo } from './Logo';
 import { colors, display, Text } from './theme';
 
@@ -122,7 +123,9 @@ export function Tile({ title, text, onPress }: { title: string; text: string; on
         <Text style={styles.tileTitle}>{title}</Text>
         <Text style={styles.muted}>{text}</Text>
       </View>
-      <Text style={styles.arrow}>→</Text>
+      <Svg width={20} height={20} viewBox="0 0 24 24">
+        <Path d="M4 12h16M13 5l7 7-7 7" stroke={colors.sun} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      </Svg>
     </Pressable>
   );
 }
@@ -148,6 +151,5 @@ const styles = StyleSheet.create({
   tile: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
   tileTitle: { fontWeight: '700', fontSize: 16 },
   muted: { color: colors.muted, fontSize: 14 },
-  arrow: { color: colors.sun, fontSize: 20 },
   card: { marginBottom: 16, gap: 6, padding: 18, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.panel },
 });

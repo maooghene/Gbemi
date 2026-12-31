@@ -59,7 +59,7 @@ function Fares({ route, onSaved }: { route: AdminRoute; onSaved: (route: AdminRo
         return (
           <Field
             key={key}
-            label={`${from.name} → ${to.name} (₦)`}
+            label={`${from.name} to ${to.name} (₦)`}
             value={values[key] ?? ''}
             onChangeText={(text) => {
               setSaved(false);

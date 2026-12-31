@@ -40,7 +40,7 @@ function Publish({ route, options, onPublished }: { route: Route; options: TripO
         return (
           <Field
             key={key(f)}
-            label={`${route.stops[f.fromPosition]} → ${route.stops[f.toPosition]} (${min} to ${max})`}
+            label={`${route.stops[f.fromPosition]} to ${route.stops[f.toPosition]} (${min} to ${max})`}
             value={fares[key(f)]}
             onChangeText={(v) => setFares((all) => ({ ...all, [key(f)]: v }))}
             keyboardType="number-pad"
@@ -128,9 +128,9 @@ export function Trips({ onBack }: { onBack: () => void }) {
         <Card key={t.id}>
           <Text style={{ fontWeight: '700', fontSize: 16 }}>{t.routeName}</Text>
           <Text>{nigeriaTime(t.departsAt)} · {t.seats} seats{t.status === 'SCHEDULED' ? '' : ` · ${t.status}`}</Text>
-          <Text>{t.stops.map((s) => s.name).join(' → ')}</Text>
+          <Text>{t.stops.map((s) => s.name).join(' to ')}</Text>
           {t.fares.map((f) => (
-            <Text key={key(f)}>{t.stops[f.fromPosition]!.name} → {t.stops[f.toPosition]!.name}: ₦{f.amount}</Text>
+            <Text key={key(f)}>{t.stops[f.fromPosition]!.name} to {t.stops[f.toPosition]!.name}: ₦{f.amount}</Text>
           ))}
           <TripDay trip={t} onChanged={load} />
           {t.status === 'SCHEDULED' ? <ShareTrip tripId={t.id} /> : null}

@@ -24,7 +24,7 @@ function Rider({ trip, p, onChanged }: Props & { p: Passenger }) {
   return (
     <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line, gap: 4 }}>
       <Text style={{ fontWeight: '700' }}>{p.name}, {p.phone}</Text>
-      <Text>{p.seats} seat(s), {p.from} → {p.to}</Text>
+      <Text>{p.seats} seat(s), {p.from} to {p.to}</Text>
       {p.status === 'BOARDED' ? <Text style={{ color: colors.sun }}>On board ✓</Text> : null}
       {p.status === 'NO_SHOW' ? <Text style={{ color: colors.danger }}>Did not show</Text> : null}
       {p.status === 'CONFIRMED' ? (

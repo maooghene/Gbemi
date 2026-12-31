@@ -71,7 +71,7 @@ export function Rides({ onBack, onHeld }: { onBack: () => void; onHeld: () => vo
       {rides?.map((r) => (
         <Card key={r.tripId}>
           <Text style={{ fontSize: 18, fontWeight: '700' }}>₦{r.price.toLocaleString('en')} a seat</Text>
-          <Text>{r.from} → {r.to}, {nigeriaTime(r.boardsAt)}</Text>
+          <Text>{r.from} to {r.to}, {nigeriaTime(r.boardsAt)}</Text>
           <Text>{r.driverName} · {r.vehicle} · {r.seatsLeft} seats left</Text>
           <Submit
             title={`Hold ${seats || 0} seat(s)`}

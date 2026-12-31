@@ -72,7 +72,7 @@ export function Bookings({ onBack }: { onBack: () => void }) {
       {bookings?.map((b) => (
         <Card key={b.id}>
           <Text style={{ fontWeight: '700', fontSize: 16 }}>{title[b.status]}{b.tripCancelled ? ' (driver cancelled the trip)' : ''}</Text>
-          <Text>{b.from} → {b.to}, {nigeriaTime(b.boardsAt)}, {b.seats} seat(s)</Text>
+          <Text>{b.from} to {b.to}, {nigeriaTime(b.boardsAt)}, {b.seats} seat(s)</Text>
           <Text>Fare {naira(b.fare)}: booking fee {naira(b.fee)}, pay the driver {naira(b.balance)}</Text>
           {b.pin ? <Text style={{ fontSize: 22, fontWeight: '700' }}>Boarding PIN: {b.pin}</Text> : null}
           {b.pin ? <Text>Give the PIN to the driver only after you pay the balance.</Text> : null}
