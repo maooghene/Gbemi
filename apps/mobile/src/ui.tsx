@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
   type TextInputProps,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Logo } from './Logo';
 import { colors, display, Text } from './theme';
@@ -20,6 +21,8 @@ const Reveal = createContext<() => void>(() => {});
  * keyboard, then scrolls the box near the top. This does not rely on Android resizing the window.
  */
 export function Screen({ title, children }: { title: string; children?: ReactNode }) {
+  // Room taken by the status bar and the phone's own buttons.
+  const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,7 +56,7 @@ export function Screen({ title, children }: { title: string; children?: ReactNod
       <ScrollView
         ref={scroll}
         style={styles.fill}
-        contentContainerStyle={[styles.screen, { paddingBottom: 24 + keyboard }]}
+        contentContainerStyle={[styles.screen, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 64 + keyboard }]}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={(event) => {
@@ -136,7 +139,7 @@ export function Card({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.night },
-  screen: { flexGrow: 1, padding: 20, paddingTop: 60, backgroundColor: colors.night },
+  screen: { flexGrow: 1, padding: 20, backgroundColor: colors.night },
   brandRow: { marginBottom: 24 },
   title: { fontFamily: display, fontSize: 32, lineHeight: 40, marginBottom: 20 },
   field: { marginBottom: 16 },

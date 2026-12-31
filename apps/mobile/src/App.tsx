@@ -3,6 +3,7 @@ import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Admin } from './Admin';
 import { api } from './api';
@@ -140,9 +141,9 @@ export default function App() {
   if (!fontsReady && !fontError) return null;
 
   return (
-    <>
+    <SafeAreaProvider>
       <StatusBar style="light" />
       {screen}
-    </>
+    </SafeAreaProvider>
   );
 }
