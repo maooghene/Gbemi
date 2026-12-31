@@ -1,18 +1,19 @@
 import { Prisma, type Db } from '@gbemi/database';
-import { loginSchema, registerSchema, resendSchema, verifySchema, type Channel, type PublicUser } from '@gbemi/validation';
+import { googleSchema, loginSchema, registerSchema, resendSchema, verifySchema, type Channel, type PublicUser } from '@gbemi/validation';
 import argon2 from 'argon2';
 import { Router, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import type { Config } from '../config';
 import { createGuards, loadUser } from '../lib/auth';
 import { HttpError } from '../lib/errors';
+import type { GoogleSignIn } from '../lib/google';
 import { createOtpService } from '../lib/otp';
 import type { CodeSender } from '../lib/sender';
 import { createSessionService, REFRESH_DAYS } from '../lib/sessions';
 
 const COOKIE = 'gbemi_refresh';
 
-export function authRouter(db: Db, config: Config, sender: CodeSender) {
+export function authRouter(db: Db, config: Config, sender: CodeSender, google: GoogleSignIn | null) {
   const router = Router();
   const sessions = createSessionService(db, config.JWT_SECRET);
   const otp = createOtpService(db, config.OTP_SECRET, sender);
@@ -93,6 +94,63 @@ export function authRouter(db: Db, config: Config, sender: CodeSender) {
     const ok = await argon2.verify(found?.passwordHash ?? (await dummyHash), input.password);
     if (!found || !ok) throw new HttpError(401, 'Wrong email or password');
     reply(req, res, await loadUser(db, found.id), await sessions.start(found.id, req.get('user-agent')));
+  });
+
+  /** Which sign-in choices the apps should show. */
+  router.get('/config', (_req, res) => {
+    res.json({ googleClientId: google?.clientId ?? null });
+  });
+
+  router.post('/google', limit, async (req, res) => {
+    const { idToken, phone } = googleSchema.parse(req.body);
+    if (!google) throw new HttpError(404, 'Google sign-in is not set up');
+    const who = await google.verify(idToken).catch(() => {
+      throw new HttpError(401, 'Google could not confirm who you are. Try again');
+    });
+    if (!who.emailVerified) throw new HttpError(401, 'Verify your email with Google first');
+    const signIn = async (id: string, status = 200) =>
+      reply(req, res, await loadUser(db, id), await sessions.start(id, req.get('user-agent')), status);
+
+    const linked = await db.user.findUnique({ where: { googleId: who.id } });
+    if (linked) return void (await signIn(linked.id));
+
+    const sameEmail = await db.user.findUnique({ where: { email: who.email } });
+    if (sameEmail && (!who.authoritative || (sameEmail.emailVerifiedAt && sameEmail.googleId))) {
+      throw new HttpError(409, 'Sign in with your password for this email');
+    }
+    // A verified account with this mailbox is the same person.
+    if (sameEmail?.emailVerifiedAt) {
+      await db.user.update({ where: { id: sameEmail.id }, data: { googleId: who.id } });
+      return void (await signIn(sameEmail.id));
+    }
+
+    if (!phone) return void res.json({ needsPhone: true, email: who.email, fullName: who.name });
+    const created = await db
+      .$transaction(async (tx) => {
+        // Nobody proved this address was theirs, so someone else may have typed it. Start clean.
+        if (sameEmail) await tx.user.delete({ where: { id: sameEmail.id } });
+        return tx.user.create({
+          data: {
+            fullName: who.name,
+            email: who.email,
+            phone,
+            googleId: who.id,
+            emailVerifiedAt: who.authoritative ? new Date() : null,
+            roles: { create: { role: 'PASSENGER' } },
+          },
+        });
+      })
+      .catch((error) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new HttpError(409, 'That phone number already has an account');
+        }
+        throw error;
+      });
+    const user = await loadUser(db, created.id);
+    for (const channel of who.authoritative ? (['phone'] as const) : (['email', 'phone'] as const)) {
+      await sendCode(user, channel).catch((error) => console.error(`Could not send ${channel} code`, error));
+    }
+    await signIn(created.id, 201);
   });
 
   router.post('/refresh', async (req, res) => {

@@ -28,7 +28,9 @@ model User {
   fullName        String
   email           String    @unique
   phone           String    @unique
-  passwordHash    String
+  /// Empty for people who sign in with Google
+  passwordHash    String?
+  googleId        String?   @unique
   emailVerifiedAt DateTime? @db.Timestamptz
   phoneVerifiedAt DateTime? @db.Timestamptz
   createdAt       DateTime  @default(now()) @db.Timestamptz

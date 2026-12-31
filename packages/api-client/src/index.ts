@@ -87,6 +87,7 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
   }
 
   type Fleets = { fleet: FleetView | null; invitations: FleetInvitation[] };
+type NeedsPhone = { needsPhone: true; email: string; fullName: string };
 type Mine = { application: DriverApplication | null };
   return {
     driver: {
@@ -178,6 +179,12 @@ type Mine = { application: DriverApplication | null };
     restore: refresh,
     register: async (input: RegisterInput) => accept(await send<AuthResponse>('POST', '/auth/register', input)),
     login: async (input: LoginInput) => accept(await send<AuthResponse>('POST', '/auth/login', input)),
+    googleClientId: async () => (await send<{ googleClientId: string | null }>('GET', '/auth/config')).googleClientId,
+    /** A new person is asked for a phone number before the account is made. */
+    google: async (idToken: string, phone?: string) => {
+      const result = await send<AuthResponse | NeedsPhone>('POST', '/auth/google', { idToken, phone });
+      return 'needsPhone' in result ? result : { needsPhone: false as const, user: await accept(result) };
+    },
     verify: async (channel: Channel, code: string) =>
       (await authed<{ user: PublicUser }>('POST', '/auth/verify', { channel, code })).user,
     resend: (channel: Channel) => authed<void>('POST', '/auth/resend', { channel }),

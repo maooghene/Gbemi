@@ -16,10 +16,11 @@ import { tripRouter } from './routes/trips';
 import { bookingRouter, rideRouter } from './routes/rides';
 import { fleetRouter } from './routes/fleet';
 import { safetyRouter, sharedRouter } from './routes/safety';
+import { googleSignIn, type GoogleSignIn } from './lib/google';
 import { localFileStore, type FileStore } from './lib/files';
 import { simulatedIdentityCheck } from './lib/identity';
 
-export function createApp(db: Db, config: Config, sender: CodeSender, files: FileStore = localFileStore()) {
+export function createApp(db: Db, config: Config, sender: CodeSender, files: FileStore = localFileStore(), google: GoogleSignIn | null = googleSignIn(config.GOOGLE_CLIENT_ID)) {
   const app = express();
   if (config.NODE_ENV === 'production') app.set('trust proxy', 1);
   app.use(helmet());
@@ -34,7 +35,7 @@ export function createApp(db: Db, config: Config, sender: CodeSender, files: Fil
     await db.$queryRaw`SELECT 1`;
     res.json({ ok: true, database: 'connected' });
   });
-  app.use('/v1/auth', authRouter(db, config, sender));
+  app.use('/v1/auth', authRouter(db, config, sender, google));
   const guards = createGuards(db, createSessionService(db, config.JWT_SECRET));
   app.use('/v1/fleet', fleetRouter(db, guards, files));
   app.use('/v1/driver', driverRouter(db, guards, files, simulatedIdentityCheck));

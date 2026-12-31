@@ -1,6 +1,7 @@
 import type { PublicUser } from '@gbemi/validation';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { GoogleButton } from '../GoogleButton';
 import { Card, Field, Form } from '../ui';
 
 export function Login({ onUser }: { onUser: (user: PublicUser) => void }) {
@@ -10,6 +11,7 @@ export function Login({ onUser }: { onUser: (user: PublicUser) => void }) {
         <Field label="Email" name="email" type="email" autoComplete="email" />
         <Field label="Password" name="password" type="password" autoComplete="current-password" />
       </Form>
+      <GoogleButton onUser={onUser} />
       <p className="mt-4 text-sm">
         New here? <Link className="text-sun underline" to="/register">Create an account</Link>
       </p>

@@ -16,6 +16,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   OTP_SECRET: z.string().min(32, 'must be at least 32 characters'),
   PORT: z.coerce.number().default(4000),
+  /** From Google Cloud. Without it the Google button stays hidden. */
+  GOOGLE_CLIENT_ID: z.string().optional(),
   WEB_ORIGINS: z.string().default('http://localhost:5173'),
 });
 

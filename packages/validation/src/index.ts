@@ -25,6 +25,11 @@ export const registerSchema = z.object({
   password: z.string().min(10, 'Use at least 10 characters').max(128),
 });
 
+export const googleSchema = z.object({
+  idToken: z.string().min(20).max(4096),
+  /** Asked for only when the account is new */
+  phone: phone.optional(),
+});
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Enter your password').max(128),
