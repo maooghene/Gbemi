@@ -12,6 +12,7 @@ import { Driver } from './Driver';
 import { Bookings } from './Bookings';
 import { Rides } from './Rides';
 import { Fleet } from './Fleet';
+import { GoogleButton } from './GoogleButton';
 import { Safety } from './Safety';
 import { Trips } from './Trips';
 import { Reviews } from './Reviews';
@@ -53,6 +54,7 @@ function SignIn({ onUser }: { onUser: OnUser }) {
           onUser(creating ? await api.register({ fullName, email, phone, password }) : await api.login({ email, password }))
         }
       />
+      <GoogleButton onUser={onUser} />
       <TextButton title={creating ? 'Have an account? Sign in' : 'New here? Create an account'} onPress={() => setCreating(!creating)} />
     </Screen>
   );
