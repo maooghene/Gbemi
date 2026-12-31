@@ -29,7 +29,7 @@ function Rider({ trip, p, onChanged }: Props & { p: Passenger }) {
       {p.status === 'NO_SHOW' ? <Text style={{ color: colors.danger }}>Did not show</Text> : null}
       {p.status === 'CONFIRMED' ? (
         <View>
-          <Text>Collect ₦{p.balance.toLocaleString('en')}{p.checkedIn ? ' · They say they are here' : ''}</Text>
+          <Text>{trip.balanceToFleet ? 'Confirm the fleet received ' : 'Collect '}₦{p.balance.toLocaleString('en')}{p.checkedIn ? ' · They say they are here' : ''}</Text>
           {trip.status === 'SCHEDULED' && p.absentFrom ? (
             <View style={{ marginTop: 8 }}>
               <Field label={`PIN from ${p.name}`} value={pin} onChangeText={setPin} keyboardType="number-pad" maxLength={4} />

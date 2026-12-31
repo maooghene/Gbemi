@@ -4,27 +4,25 @@ import {
   documentUploadSchema,
   documentTypes,
   driverDetailsSchema,
-  MAX_DOCUMENT_BYTES,
   reviewSchema,
+  vehicleDocumentTypeSchema,
   type DriverApplication,
   type PublicUser,
 } from '@gbemi/validation';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
+import { day, readPicture, today } from '../lib/documents';
 import { HttpError } from '../lib/errors';
 import type { FileStore } from '../lib/files';
+import { toVehicle, vehicleInclude } from '../lib/fleet';
 import type { IdentityCheck } from '../lib/identity';
 
 type Guards = ReturnType<typeof createGuards>;
 const include = { documents: true } satisfies Prisma.DriverProfileInclude;
 type Profile = Prisma.DriverProfileGetPayload<{ include: typeof include }>;
 
-/** Today's date in Nigeria, as YYYY-MM-DD. A document is valid through its expiry day. */
-const today = () => new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
-const day = (date: Date) => date.toISOString().slice(0, 10);
-
-function toApplication(p: Profile): DriverApplication {
+function toApplication(p: Profile, fleetName: string | null = null): DriverApplication {
   return {
     userId: p.userId,
     status: p.status,
@@ -36,6 +34,7 @@ function toApplication(p: Profile): DriverApplication {
     colour: p.colour,
     seats: p.seats,
     reviewNote: p.reviewNote,
+    fleetName,
     documents: p.documents.map((d) => ({ type: d.type, expiresOn: day(d.expiresOn), expired: day(d.expiresOn) < today() })),
   };
 }
@@ -45,11 +44,6 @@ function verified(_req: Request, res: Response, next: NextFunction) {
   if (!user.emailVerified || !user.phoneVerified) throw new HttpError(403, 'Verify your email and phone first');
   next();
 }
-
-const looksLike = (data: Buffer, mimeType: string) =>
-  mimeType === 'image/png'
-    ? data.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
-    : data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
 
 /** Any change to an application sends it back for review and pauses driving. */
 async function reopen(tx: Prisma.TransactionClient, userId: string) {
@@ -66,9 +60,12 @@ export function driverRouter(db: Db, { requireAuth }: Guards, files: FileStore, 
   router.use(requireAuth, verified);
 
   const find = (userId: string) => db.driverProfile.findUnique({ where: { userId }, include });
+  const myFleet = async (userId: string) =>
+    (await db.fleetMember.findUnique({ where: { userId }, include: { fleet: true } }))?.fleet.name ?? null;
   const reply = async (res: Response) => {
     const profile = await find(res.locals.user.id);
-    res.json({ application: profile ? toApplication(profile) : null });
+    const fleetName = await myFleet(res.locals.user.id);
+    res.json({ application: profile ? toApplication(profile, fleetName) : null, fleetName });
   };
 
   router.get('/', async (_req, res) => reply(res));
@@ -77,6 +74,7 @@ export function driverRouter(db: Db, { requireAuth }: Guards, files: FileStore, 
     const { nin, ...vehicle } = driverDetailsSchema.parse(req.body);
     const user = res.locals.user as PublicUser;
     const existing = await find(user.id);
+    if (!vehicle.plate && !(await myFleet(user.id))) throw new HttpError(400, 'Enter your vehicle details');
     if (existing?.status === 'PENDING') throw new HttpError(409, 'Your application is being reviewed. Wait for the result');
 
     let checked: { ninCheckedAt: Date; ninProvider: string } | undefined;
@@ -87,11 +85,13 @@ export function driverRouter(db: Db, { requireAuth }: Guards, files: FileStore, 
       throw new HttpError(400, 'Enter your NIN');
     }
 
+    // Fields left out must be cleared, not kept from before.
+    const empty = { plate: null, vehicleMake: null, vehicleModel: null, colour: null, seats: null };
     await db
       .$transaction(async (tx) => {
         if (existing) {
           await reopen(tx, user.id);
-          await tx.driverProfile.update({ where: { userId: user.id }, data: { ...vehicle, ...checked } });
+          await tx.driverProfile.update({ where: { userId: user.id }, data: { ...empty, ...vehicle, ...checked } });
         } else {
           await tx.driverProfile.create({ data: { userId: user.id, ...vehicle, ...checked } });
         }
@@ -108,10 +108,7 @@ export function driverRouter(db: Db, { requireAuth }: Guards, files: FileStore, 
   router.put('/documents/:type', async (req, res) => {
     const type = documentTypeSchema.parse(req.params.type);
     const input = documentUploadSchema.parse(req.body);
-    const data = Buffer.from(input.base64, 'base64');
-    if (data.length > MAX_DOCUMENT_BYTES) throw new HttpError(413, 'That picture is larger than 5 MB');
-    if (!looksLike(data, input.mimeType)) throw new HttpError(400, 'That file is not a JPG or PNG picture');
-    if (input.expiresOn < today()) throw new HttpError(400, 'That document has expired');
+    const data = readPicture(input);
 
     const userId: string = res.locals.user.id;
     const profile = await find(userId);
@@ -141,7 +138,11 @@ export function driverRouter(db: Db, { requireAuth }: Guards, files: FileStore, 
     const profile = await find(userId);
     if (!profile?.ninCheckedAt) throw new HttpError(400, 'Save your details first');
     const ok = (type: string) => profile.documents.some((d) => d.type === type && day(d.expiresOn) >= today());
-    if (!documentTypes.every(ok)) throw new HttpError(400, 'Upload all three documents, none of them expired');
+    // Without a vehicle of their own, only the licence is theirs to show.
+    const needed = profile.plate ? documentTypes : (['LICENCE'] as const);
+    if (!needed.every(ok)) {
+      throw new HttpError(400, profile.plate ? 'Upload all three documents, none of them expired' : "Upload your driver's licence, not expired");
+    }
     const moved = await db.driverProfile.updateMany({
       where: { userId, status: 'DRAFT' },
       data: { status: 'PENDING', submittedAt: new Date(), reviewNote: null },
@@ -157,6 +158,50 @@ export function reviewRouter(db: Db, { requireAuth, requireRole }: Guards, files
   const router = Router();
   router.use(requireAuth, requireRole('PLATFORM_ADMIN', 'VERIFICATION_OFFICER'));
   const userIdSchema = z.uuid('Unknown driver');
+
+  router.get('/vehicles', async (_req, res) => {
+    const vehicles = await db.fleetVehicle.findMany({
+      where: { status: 'PENDING' },
+      include: { ...vehicleInclude, fleet: true },
+      orderBy: { createdAt: 'asc' },
+      take: 50,
+    });
+    res.json({ vehicles: vehicles.map((v) => ({ ...toVehicle(v), fleetName: v.fleet.name })) });
+  });
+
+  router.get('/vehicles/:id/documents/:type', async (req, res) => {
+    const vehicleId = z.uuid('Unknown vehicle').parse(req.params.id);
+    const type = vehicleDocumentTypeSchema.parse(req.params.type);
+    const doc = await db.fleetVehicleDocument.findUnique({ where: { vehicleId_type: { vehicleId, type } } });
+    if (!doc) throw new HttpError(404, 'No such document');
+    const data = await files.read(doc.fileKey);
+    await db.auditLog.create({ data: { actor: res.locals.user.id, action: 'document.view', targetId: vehicleId, detail: { type } } });
+    res.set('cache-control', 'no-store').json({ mimeType: doc.mimeType, base64: data.toString('base64') });
+  });
+
+  router.post('/vehicles/:id', async (req, res) => {
+    const id = z.uuid('Unknown vehicle').parse(req.params.id);
+    const { decision, note } = reviewSchema.parse(req.body);
+    const reviewer = res.locals.user as PublicUser;
+    const status = { APPROVE: 'APPROVED', REQUEST_CHANGES: 'CHANGES_REQUESTED', REJECT: 'REJECTED' } as const;
+    await db.$transaction(async (tx) => {
+      const vehicle = await tx.fleetVehicle.findUnique({ where: { id } });
+      const own = vehicle && (await tx.fleetMember.findFirst({ where: { userId: reviewer.id, fleetId: vehicle.fleetId } }));
+      if (own && !reviewer.roles.includes('PLATFORM_ADMIN')) {
+        throw new HttpError(403, "Someone else must review your own fleet's vehicle");
+      }
+      const moved = await tx.fleetVehicle.updateMany({
+        where: { id, status: 'PENDING' },
+        data: { status: status[decision], reviewNote: note || null },
+      });
+      if (moved.count === 0) throw new HttpError(409, 'This vehicle is no longer waiting for review');
+      if (decision === 'APPROVE' && (await tx.fleetVehicleDocument.count({ where: { vehicleId: id, expiresOn: { lt: new Date(today()) } } }))) {
+        throw new HttpError(400, 'A document has expired. Ask the fleet for a new one');
+      }
+      await tx.auditLog.create({ data: { actor: reviewer.id, action: 'vehicle.review', targetId: id, detail: { decision, note } } });
+    });
+    res.status(204).end();
+  });
 
   router.get('/', async (_req, res) => {
     const profiles = await db.driverProfile.findMany({

@@ -20,8 +20,8 @@ export async function journeyOf(db: Db, ref: { bookingId?: string | null; tripId
     status: booking && booking.status !== 'CONFIRMED' && booking.status !== 'BOARDED' ? booking.status : trip.status,
     driver: trip.driver.fullName,
     driverPhone: trip.driver.phone,
-    vehicle: car ? `${car.colour} ${car.vehicleMake} ${car.vehicleModel}` : null,
-    plate: car?.plate ?? null,
+    vehicle: trip.vehicle ?? (car?.plate ? `${car.colour} ${car.vehicleMake} ${car.vehicleModel}` : null),
+    plate: trip.plate ?? car?.plate ?? null,
   };
 }
 

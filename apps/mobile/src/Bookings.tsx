@@ -76,6 +76,11 @@ export function Bookings({ onBack }: { onBack: () => void }) {
           <Text>Fare {naira(b.fare)}: booking fee {naira(b.fee)}, pay the driver {naira(b.balance)}</Text>
           {b.pin ? <Text style={{ fontSize: 22, fontWeight: '700' }}>Boarding PIN: {b.pin}</Text> : null}
           {b.pin ? <Text>Give the PIN to the driver only after you pay the balance.</Text> : null}
+          {b.payTo ? (
+            <Text selectable style={{ color: colors.sun }}>
+              Pay the balance to {b.payTo.fleet}: {b.payTo.accountName}, {b.payTo.bankName}, {b.payTo.accountNumber}. Show the driver before boarding.
+            </Text>
+          ) : null}
           {b.driver ? <Text>{b.driver.name}, {b.driver.phone} · {b.driver.vehicle}, {b.driver.plate}</Text> : null}
           {b.refundDue ? <Text>Fee to be refunded: {naira(b.fee)} (test payment, no real money)</Text> : null}
           {b.status === 'HELD' ? (

@@ -63,6 +63,11 @@ export function Bookings() {
           <p>Fare {naira(b.fare)}: booking fee {naira(b.fee)}, pay the driver {naira(b.balance)}</p>
           {b.pin && <p className="my-2 text-lg font-bold">Boarding PIN: {b.pin}</p>}
           {b.pin && <p>Give the PIN to the driver only after you pay the balance.</p>}
+          {b.payTo && (
+            <p className="text-sun">
+              Pay the balance to {b.payTo.fleet}: {b.payTo.accountName}, {b.payTo.bankName}, {b.payTo.accountNumber}. Show the driver before boarding.
+            </p>
+          )}
           {b.driver && <p>{b.driver.name}, {b.driver.phone} · {b.driver.vehicle}, {b.driver.plate}</p>}
           {b.refundDue && <p>Fee to be refunded: {naira(b.fee)} (test payment, no real money)</p>}
           {b.status === 'HELD' && (

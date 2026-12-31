@@ -1,4 +1,4 @@
-import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, CheckInInput, Contact, IncidentView, PanicAlert, SharedView, Dispute, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
+import type { AdminRoute, AuthResponse, Channel, FaresInput, LoginInput, PublicUser, RegisterInput, RouteInput, DocumentFile, DocumentType, DocumentUploadInput, DriverApplication, DriverDetailsInput, ReviewInput, ReviewItem, Settings, TripInput, TripOptions, TripSummary, BookingView, CheckInInput, FleetInvitation, FleetPaymentInput, FleetTrip, FleetView, VehicleDocumentType, VehicleInput, VehicleReviewItem, Contact, IncidentView, PanicAlert, SharedView, Dispute, HoldInput, Place, Ride, RideSearch } from '@gbemi/validation';
 
 export class ApiError extends Error {
   constructor(
@@ -86,10 +86,12 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
     }
   }
 
-  type Mine = { application: DriverApplication | null };
+  type Fleets = { fleet: FleetView | null; invitations: FleetInvitation[] };
+type Mine = { application: DriverApplication | null };
   return {
     driver: {
       get: async () => (await authed<Mine>('GET', '/driver')).application,
+      fleetName: async () => (await authed<Mine & { fleetName: string | null }>('GET', '/driver')).fleetName,
       save: async (input: DriverDetailsInput) => (await authed<Mine>('PUT', '/driver', input)).application,
       upload: async (type: DocumentType, input: DocumentUploadInput) =>
         (await authed<Mine>('PUT', `/driver/documents/${type}`, input)).application,
@@ -137,7 +139,25 @@ export function createApiClient({ baseUrl, client, tokenStore, lock = (task) => 
       absent: (id: string, bookingId: string) => authed<unknown>('POST', `/trips/${id}/passengers/${bookingId}/absent`),
       complete: (id: string) => authed<unknown>('POST', `/trips/${id}/complete`),
     },
+    fleet: {
+      get: () => authed<Fleets>('GET', '/fleet'),
+      create: (name: string) => authed<Fleets>('POST', '/fleet', { name }),
+      setPayment: (input: FleetPaymentInput) => authed<Fleets>('PUT', '/fleet/payment', input),
+      invite: (contact: string, kind: 'MANAGER' | 'DRIVER') => authed<Fleets>('POST', '/fleet/members', { contact, kind }),
+      answer: (id: string, accept: boolean) => authed<Fleets>('POST', `/fleet/invitations/${id}`, { accept }),
+      remove: (id: string) => authed<Fleets>('DELETE', `/fleet/members/${id}`),
+      leave: () => authed<Fleets>('POST', '/fleet/leave'),
+      addVehicle: (input: VehicleInput) => authed<Fleets>('POST', '/fleet/vehicles', input),
+      upload: (id: string, type: VehicleDocumentType, input: DocumentUploadInput) =>
+        authed<Fleets>('PUT', `/fleet/vehicles/${id}/documents/${type}`, input),
+      assign: (id: string, userId: string | null) => authed<Fleets>('PUT', `/fleet/vehicles/${id}/driver`, { userId }),
+      trips: async () => (await authed<{ trips: FleetTrip[] }>('GET', '/fleet/trips')).trips,
+    },
     reviews: {
+      vehicles: async () => (await authed<{ vehicles: VehicleReviewItem[] }>('GET', '/reviews/vehicles')).vehicles,
+      vehicleDocument: (id: string, type: VehicleDocumentType) =>
+        authed<DocumentFile>('GET', `/reviews/vehicles/${id}/documents/${type}`),
+      decideVehicle: (id: string, input: ReviewInput) => authed<void>('POST', `/reviews/vehicles/${id}`, input),
       list: async () => (await authed<{ applications: ReviewItem[] }>('GET', '/reviews')).applications,
       document: (userId: string, type: DocumentType) => authed<DocumentFile>('GET', `/reviews/${userId}/documents/${type}`),
       decide: (userId: string, input: ReviewInput) => authed<void>('POST', `/reviews/${userId}`, input),

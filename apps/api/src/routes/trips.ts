@@ -4,12 +4,14 @@ import { Router, type Response } from 'express';
 import { z } from 'zod';
 import type { createGuards } from '../lib/auth';
 import { HttpError } from '../lib/errors';
+import { drivingVehicle } from '../lib/fleet';
 import { freeSeats, releaseExpired } from '../lib/seats';
 import { readSettings } from '../lib/settings';
 import { absentFrom } from '../lib/waiting';
 
 const include = {
   route: true,
+  fleet: true,
   stops: { include: { location: true }, orderBy: { position: 'asc' } },
   fares: { orderBy: [{ fromPosition: 'asc' }, { toPosition: 'desc' }] },
   bookings: { where: { status: { in: ['CONFIRMED', 'BOARDED', 'NO_SHOW'] } }, include: { passenger: true }, orderBy: { fromPosition: 'asc' } },
@@ -18,6 +20,7 @@ const include = {
 const toSummary = (t: Prisma.TripGetPayload<{ include: typeof include }>): TripSummary => ({
   id: t.id,
   routeName: t.route.name,
+  balanceToFleet: t.fleet?.payTo === 'FLEET',
   status: t.status,
   departsAt: t.departsAt.toISOString(),
   seats: t.seats,
@@ -68,21 +71,14 @@ export function tripRouter(db: Db, { requireAuth, requireRole }: ReturnType<type
   const router = Router();
   router.use(requireAuth, requireRole('DRIVER'));
 
-  /** The role is removed when an application changes, but check the record too. */
-  async function approvedProfile(userId: string) {
-    const profile = await db.driverProfile.findUnique({ where: { userId }, include: { documents: true } });
-    if (profile?.status !== 'APPROVED') throw new HttpError(403, 'Your driver application is not approved');
-    return profile;
-  }
-
   router.get('/options', async (_req, res) => {
-    const profile = await approvedProfile(res.locals.user.id);
+    const vehicle = await drivingVehicle(db, res.locals.user.id);
     const [{ fareBandPercent }, routes] = await Promise.all([
       readSettings(db),
       db.route.findMany({ where: { active: true }, include: routeInclude, orderBy: { name: 'asc' } }),
     ]);
     const options: TripOptions = {
-      vehicleSeats: profile.seats,
+      vehicleSeats: vehicle.seats,
       fareBandPercent,
       routes: routes
         .map((r) => ({ id: r.id, name: r.name, stops: r.stops.map((s) => s.location.name), fares: suggestedByPosition(r), route: r }))
@@ -106,16 +102,16 @@ export function tripRouter(db: Db, { requireAuth, requireRole }: ReturnType<type
   router.post('/', async (req, res) => {
     const input = tripSchema.parse(req.body);
     const driverId: string = res.locals.user.id;
-    const profile = await approvedProfile(driverId);
+    const vehicle = await drivingVehicle(db, driverId);
 
     // Nigeria is UTC+1 all year.
     const departsAt = new Date(`${input.date}T${input.time}:00+01:00`);
     if (departsAt.getTime() <= Date.now()) throw new HttpError(400, 'Choose a time in the future');
     if (departsAt.getTime() > Date.now() + 60 * 86_400_000) throw new HttpError(400, 'Publish no more than 60 days ahead');
     const validOn = (type: string) =>
-      profile.documents.some((d) => d.type === type && d.expiresOn.toISOString().slice(0, 10) >= input.date);
+      vehicle.papers.some((d) => d.type === type && d.expiresOn.toISOString().slice(0, 10) >= input.date);
     if (!documentTypes.every(validOn)) throw new HttpError(400, 'One of your documents expires before that date');
-    if (input.seats > profile.seats) throw new HttpError(400, `Your vehicle has ${profile.seats} passenger seats`);
+    if (input.seats > vehicle.seats) throw new HttpError(400, `Your vehicle has ${vehicle.seats} passenger seats`);
 
     const route = await db.route.findFirst({ where: { id: input.routeId, active: true }, include: routeInclude });
     if (!route) throw new HttpError(404, 'That route is not available');
@@ -155,6 +151,9 @@ export function tripRouter(db: Db, { requireAuth, requireRole }: ReturnType<type
           routeId: route.id,
           departsAt,
           seats: input.seats,
+          plate: vehicle.plate,
+          vehicle: `${vehicle.colour} ${vehicle.vehicleMake} ${vehicle.vehicleModel}`,
+          fleetId: vehicle.fleetId,
           stops: {
             create: route.stops.map((s, position) => ({
               position,

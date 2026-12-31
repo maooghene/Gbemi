@@ -44,7 +44,7 @@ export function TripDay({ trip, onChanged }: { trip: TripSummary; onChanged: () 
           {p.status === 'NO_SHOW' && <p className="text-danger">Did not show</p>}
           {p.status === 'CONFIRMED' && (
             <>
-              <p>Collect ₦{p.balance.toLocaleString('en')}{p.checkedIn ? ' · They say they are here' : ''}</p>
+              <p>{trip.balanceToFleet ? 'Confirm the fleet received ' : 'Collect '}₦{p.balance.toLocaleString('en')}{p.checkedIn ? ' · They say they are here' : ''}</p>
               {live && p.absentFrom && (
                 <>
                   <form

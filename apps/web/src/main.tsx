@@ -10,6 +10,7 @@ import { Bookings } from './pages/Bookings';
 import { Rides } from './pages/Rides';
 import { Trips } from './pages/Trips';
 import { Reviews } from './pages/Reviews';
+import { Fleet } from './pages/Fleet';
 import { Safety } from './pages/Safety';
 import { Track } from './pages/Track';
 import { Home } from './pages/Home';
@@ -66,6 +67,7 @@ function App() {
       <Route path="/rides" element={<Rides />} />
       <Route path="/bookings" element={<Bookings />} />
       <Route path="/safety" element={<Safety />} />
+      <Route path="/fleet" element={<Fleet />} />
       <Route path="*" element={home} />
     </Routes>
   );

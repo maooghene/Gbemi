@@ -49,7 +49,9 @@ function Upload({ type, app, onSaved }: { type: DocumentType; app: DriverApplica
 export function Driver() {
   const [app, setApp] = useState<DriverApplication | null>();
   const [error, setError] = useState('');
+  const [fleet, setFleet] = useState<string | null>(null);
   const load = useCallback(() => {
+    api.driver.fleetName().then(setFleet, () => {});
     api.driver.get().then(setApp, (e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
@@ -75,10 +77,10 @@ export function Driver() {
                 setApp(
                   await api.driver.save({
                     nin: d.nin,
-                    plate: d.plate!,
-                    vehicleMake: d.vehicleMake!,
-                    vehicleModel: d.vehicleModel!,
-                    colour: d.colour!,
+                    plate: d.plate,
+                    vehicleMake: d.vehicleMake,
+                    vehicleModel: d.vehicleModel,
+                    colour: d.colour,
                     seats: Number(d.seats),
                   }),
                 )
@@ -86,16 +88,21 @@ export function Driver() {
             >
               <p className="mb-3 text-sm">The identity check is simulated for now. Do not enter a real NIN.</p>
               <Field label={app?.identityChecked ? 'NIN (already checked, leave empty)' : 'NIN (11 digits)'} name="nin" inputMode="numeric" maxLength={11} required={false} />
-              <Field label="Plate number" name="plate" defaultValue={app?.plate} />
-              <Field label="Vehicle make" name="vehicleMake" defaultValue={app?.vehicleMake} placeholder="Toyota" />
-              <Field label="Vehicle model" name="vehicleModel" defaultValue={app?.vehicleModel} placeholder="Sienna" />
-              <Field label="Colour" name="colour" defaultValue={app?.colour} />
-              <Field label="Passenger seats" name="seats" type="number" min={1} max={30} defaultValue={app?.seats} />
+              {fleet && (
+                <p className="mb-3 text-sm text-sun">
+                  You are in {fleet}. Leave the vehicle boxes empty if you only drive its vehicles.
+                </p>
+              )}
+              <Field label="Plate number" name="plate" required={!fleet} defaultValue={app?.plate ?? ''} />
+              <Field label="Vehicle make" name="vehicleMake" required={!fleet} defaultValue={app?.vehicleMake ?? ''} placeholder="Toyota" />
+              <Field label="Vehicle model" name="vehicleModel" required={!fleet} defaultValue={app?.vehicleModel ?? ''} placeholder="Sienna" />
+              <Field label="Colour" name="colour" required={!fleet} defaultValue={app?.colour ?? ''} />
+              <Field label="Passenger seats" name="seats" required={!fleet} type="number" min={1} max={30} defaultValue={app?.seats ?? ''} />
             </Form>
           )}
           {app && (
             <div className="mt-6">
-              {documentTypes.map((type) => (
+              {documentTypes.filter((type) => !fleet || app.plate || type === 'LICENCE').map((type) => (
                 <Upload key={type} type={type} app={app} onSaved={setApp} />
               ))}
               {app.status === 'DRAFT' && (

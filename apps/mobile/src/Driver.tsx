@@ -16,14 +16,14 @@ const statusText = {
 };
 type OnSaved = (app: DriverApplication | null) => void;
 
-function Details({ app, onSaved }: { app: DriverApplication | null; onSaved: OnSaved }) {
+function Details({ app, fleet, onSaved }: { app: DriverApplication | null; fleet: string | null; onSaved: OnSaved }) {
   const [form, setForm] = useState({
     nin: '',
     plate: app?.plate ?? '',
     vehicleMake: app?.vehicleMake ?? '',
     vehicleModel: app?.vehicleModel ?? '',
     colour: app?.colour ?? '',
-    seats: app ? String(app.seats) : '',
+    seats: app?.seats ? String(app.seats) : '',
   });
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -31,6 +31,7 @@ function Details({ app, onSaved }: { app: DriverApplication | null; onSaved: OnS
     <View>
       <Text style={{ marginBottom: 12 }}>The identity check is simulated for now. Do not enter a real NIN.</Text>
       <Field label={app?.identityChecked ? 'NIN (already checked, leave empty)' : 'NIN (11 digits)'} value={form.nin} onChangeText={set('nin')} keyboardType="number-pad" maxLength={11} />
+      {fleet ? <Text style={{ marginBottom: 12, color: colors.sun }}>You are in {fleet}. Leave the vehicle boxes empty if you only drive its vehicles.</Text> : null}
       <Field label="Plate number" value={form.plate} onChangeText={set('plate')} autoCapitalize="characters" />
       <Field label="Vehicle make" value={form.vehicleMake} onChangeText={set('vehicleMake')} autoCapitalize="words" />
       <Field label="Vehicle model" value={form.vehicleModel} onChangeText={set('vehicleModel')} autoCapitalize="words" />
@@ -75,9 +76,11 @@ function Upload({ type, app, onSaved }: { type: DocumentType; app: DriverApplica
 export function Driver({ onBack }: { onBack: () => void }) {
   const [app, setApp] = useState<DriverApplication | null>();
   const [error, setError] = useState('');
+  const [fleet, setFleet] = useState<string | null>(null);
   useBack(onBack);
   const load = useCallback(() => {
     setError('');
+    api.driver.fleetName().then(setFleet, () => {});
     api.driver.get().then(setApp, (e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
@@ -95,8 +98,8 @@ export function Driver({ onBack }: { onBack: () => void }) {
       ) : (
         <View>
           {app ? <Text style={{ marginBottom: 16, fontWeight: '600' }}>{statusText[app.status]} {app.reviewNote}</Text> : null}
-          {app?.status !== 'PENDING' && <Details app={app} onSaved={setApp} />}
-          {app && documentTypes.map((type) => <Upload key={type} type={type} app={app} onSaved={setApp} />)}
+          {app?.status !== 'PENDING' && <Details app={app} fleet={fleet} onSaved={setApp} />}
+          {app && documentTypes.filter((type) => !fleet || app.plate || type === 'LICENCE').map((type) => <Upload key={type} type={type} app={app} onSaved={setApp} />)}
           {app?.status === 'DRAFT' && (
             <View style={{ marginTop: 24 }}>
               <Submit title="Send for review" action={async () => setApp(await api.driver.submit())} />

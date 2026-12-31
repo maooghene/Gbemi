@@ -10,6 +10,7 @@ import { colors, display, Text } from './theme';
 import { Driver } from './Driver';
 import { Bookings } from './Bookings';
 import { Rides } from './Rides';
+import { Fleet } from './Fleet';
 import { Safety } from './Safety';
 import { Trips } from './Trips';
 import { Reviews } from './Reviews';
@@ -83,7 +84,7 @@ function Verify({ user, onUser }: { user: PublicUser; onUser: OnUser }) {
 export default function App() {
   const [user, setUser] = useState<PublicUser | null | undefined>(undefined);
   const [error, setError] = useState('');
-  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'trips' | 'reviews' | 'rides' | 'bookings' | 'safety'>('home');
+  const [page, setPage] = useState<'home' | 'admin' | 'drive' | 'trips' | 'reviews' | 'rides' | 'bookings' | 'safety' | 'fleet'>('home');
   const goHome = useCallback(() => setPage('home'), []);
   // If the font cannot load, the system font is used.
   const [fontsReady, fontError] = useFonts({ [display]: Fraunces_600SemiBold });
@@ -110,6 +111,7 @@ export default function App() {
   else if (page === 'trips') screen = <Trips onBack={goHome} />;
   else if (page === 'rides') screen = <Rides onBack={goHome} onHeld={() => setPage('bookings')} />;
   else if (page === 'bookings') screen = <Bookings onBack={goHome} />;
+  else if (page === 'fleet') screen = <Fleet onBack={goHome} />;
   else if (page === 'safety') screen = <Safety onBack={goHome} />;
   else if (page === 'reviews') screen = <Reviews onBack={goHome} />;
   else {
@@ -125,6 +127,7 @@ export default function App() {
         <Tile title="My bookings" text="Your seats and boarding PINs" onPress={() => setPage('bookings')} />
         <Tile title="Drive with Gbèmí" text="Your vehicle and documents" onPress={() => setPage('drive')} />
         <Tile title="My trips (drivers)" text="Publish trips and see passengers" onPress={() => setPage('trips')} />
+        <Tile title="Fleet" text="Run several vehicles, or join a fleet" onPress={() => setPage('fleet')} />
         {(isAdmin || user.roles.includes('VERIFICATION_OFFICER')) && (
           <Tile title="Review drivers" text="Applications waiting for you" onPress={() => setPage('reviews')} />
         )}

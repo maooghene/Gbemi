@@ -15,6 +15,7 @@ const include = {
     include: {
       stops: { include: { location: true }, orderBy: { position: 'asc' } },
       driver: { include: { driver: true } },
+      fleet: true,
     },
   },
 } satisfies Prisma.BookingInclude;
@@ -53,6 +54,7 @@ function toView(b: Full): BookingView {
   const open = (paid || b.status === 'HELD') && boardsAt > new Date();
   const showDriver = paid || b.status === 'BOARDED' || b.status === 'NO_SHOW';
   const profile = b.trip.driver.driver;
+  const fleet = b.trip.fleet;
   return {
     id: b.id,
     status: b.status,
@@ -70,14 +72,18 @@ function toView(b: Full): BookingView {
     driverArrived: b.trip.stops[b.fromPosition]!.arrivedAt !== null,
     canDispute: canDispute(b),
     disputed: b.disputedAt !== null,
-    driver:
-      showDriver && profile
-        ? {
-            name: b.trip.driver.fullName,
-            phone: b.trip.driver.phone,
-            vehicle: `${profile.colour} ${profile.vehicleMake} ${profile.vehicleModel}`,
-            plate: profile.plate,
-          }
+    // Trips published before vehicles were copied onto them fall back to the driver's own.
+    driver: showDriver
+      ? {
+          name: b.trip.driver.fullName,
+          phone: b.trip.driver.phone,
+          vehicle: b.trip.vehicle ?? `${profile?.colour} ${profile?.vehicleMake} ${profile?.vehicleModel}`,
+          plate: b.trip.plate ?? profile?.plate ?? '',
+        }
+      : null,
+    payTo:
+      (paid || b.status === 'BOARDED') && fleet?.payTo === 'FLEET'
+        ? { fleet: fleet.name, bankName: fleet.bankName!, accountName: fleet.accountName!, accountNumber: fleet.accountNumber! }
         : null,
     canCancel: open,
     refundIfCancelledNow: paid && open && refundable({ ...b, paidAt: b.paidAt! }, boardsAt),
@@ -141,7 +147,7 @@ export function rideRouter(db: Db, { requireAuth }: ReturnType<typeof createGuar
         price: fare.amountKobo / 100,
         seatsLeft: trip.seats - busiest,
         driverName: firstName(trip.driver.fullName),
-        vehicle: `${profile.colour} ${profile.vehicleMake} ${profile.vehicleModel}`,
+        vehicle: trip.vehicle ?? `${profile.colour} ${profile.vehicleMake} ${profile.vehicleModel}`,
       });
     }
     rides.sort((x, y) => x.price - y.price || x.boardsAt.localeCompare(y.boardsAt));

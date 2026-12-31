@@ -14,6 +14,7 @@ import { authRouter } from './routes/auth';
 import { driverRouter, reviewRouter } from './routes/driver';
 import { tripRouter } from './routes/trips';
 import { bookingRouter, rideRouter } from './routes/rides';
+import { fleetRouter } from './routes/fleet';
 import { safetyRouter, sharedRouter } from './routes/safety';
 import { localFileStore, type FileStore } from './lib/files';
 import { simulatedIdentityCheck } from './lib/identity';
@@ -25,6 +26,7 @@ export function createApp(db: Db, config: Config, sender: CodeSender, files: Fil
   app.use(cors({ origin: config.WEB_ORIGINS.split(',').map((o) => o.trim()), credentials: true }));
   // Document pictures arrive as base64, so that one path accepts a larger body.
   app.use('/v1/driver/documents', express.json({ limit: '8mb' }));
+  app.use(/^\/v1\/fleet\/vehicles\/[^/]+\/documents/, express.json({ limit: '8mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
@@ -34,6 +36,7 @@ export function createApp(db: Db, config: Config, sender: CodeSender, files: Fil
   });
   app.use('/v1/auth', authRouter(db, config, sender));
   const guards = createGuards(db, createSessionService(db, config.JWT_SECRET));
+  app.use('/v1/fleet', fleetRouter(db, guards, files));
   app.use('/v1/driver', driverRouter(db, guards, files, simulatedIdentityCheck));
   app.use('/v1/rides', rideRouter(db, guards));
   app.use('/v1/bookings', bookingRouter(db, guards));

@@ -41,6 +41,8 @@ model User {
   contacts  EmergencyContact[]
   incidents Incident[]
   shares    ShareLink[]
+  fleetMember  FleetMember?
+  fleetVehicle FleetVehicle?
   trips    Trip[]
   bookings Booking[]
 }
@@ -158,11 +160,12 @@ model DriverProfile {
   /// Only the outcome of the identity check is kept, never the NIN itself
   ninCheckedAt DateTime?   @db.Timestamptz
   ninProvider String?
-  plate       String       @unique
-  vehicleMake String
-  vehicleModel String
-  colour      String
-  seats       Int
+  /// Empty for a fleet driver with no vehicle of their own
+  plate       String?      @unique
+  vehicleMake String?
+  vehicleModel String?
+  colour      String?
+  seats       Int?
   reviewNote  String?
   reviewedById String?     @db.Uuid
   submittedAt DateTime?    @db.Timestamptz
@@ -205,6 +208,11 @@ model Trip {
   status    TripStatus @default(SCHEDULED)
   departsAt DateTime   @db.Timestamptz
   seats     Int
+  /// The vehicle as it was when the trip was published
+  plate     String?
+  vehicle   String?
+  fleetId   String?    @db.Uuid
+  fleet     Fleet?     @relation(fields: [fleetId], references: [id])
   createdAt DateTime   @default(now()) @db.Timestamptz
   completedAt DateTime? @db.Timestamptz
   driver    User       @relation(fields: [driverId], references: [id], onDelete: Cascade)
@@ -350,4 +358,76 @@ model ShareLink {
   incidentId String?  @db.Uuid
   expiresAt  DateTime @db.Timestamptz
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum FleetMemberKind {
+  OWNER
+  MANAGER
+  DRIVER
+}
+
+enum PayTo {
+  DRIVER
+  FLEET
+}
+
+model Fleet {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String   @unique
+  /// Who passengers pay the balance to
+  payTo         PayTo    @default(DRIVER)
+  bankName      String?
+  accountName   String?
+  accountNumber String?
+  createdAt     DateTime @default(now()) @db.Timestamptz
+  members       FleetMember[]
+  vehicles      FleetVehicle[]
+  trips         Trip[]
+}
+
+/// An invitation until userId is set
+model FleetMember {
+  id        String          @id @default(uuid()) @db.Uuid
+  fleetId   String          @db.Uuid
+  /// One fleet per person
+  userId    String?         @unique @db.Uuid
+  /// The email or phone that was invited
+  contact   String
+  kind      FleetMemberKind
+  createdAt DateTime        @default(now()) @db.Timestamptz
+  fleet     Fleet           @relation(fields: [fleetId], references: [id], onDelete: Cascade)
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([fleetId, contact])
+  @@index([contact])
+}
+
+model FleetVehicle {
+  id           String       @id @default(uuid()) @db.Uuid
+  fleetId      String       @db.Uuid
+  plate        String       @unique
+  vehicleMake  String
+  vehicleModel String
+  colour       String
+  seats        Int
+  status       DriverStatus @default(DRAFT)
+  reviewNote   String?
+  /// Who drives it now
+  driverId     String?      @unique @db.Uuid
+  createdAt    DateTime     @default(now()) @db.Timestamptz
+  fleet        Fleet        @relation(fields: [fleetId], references: [id], onDelete: Cascade)
+  driver       User?        @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  documents    FleetVehicleDocument[]
+}
+
+model FleetVehicleDocument {
+  vehicleId  String       @db.Uuid
+  type       DocumentType
+  fileKey    String
+  mimeType   String
+  expiresOn  DateTime     @db.Date
+  uploadedAt DateTime     @default(now()) @db.Timestamptz
+  vehicle    FleetVehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@id([vehicleId, type])
 }

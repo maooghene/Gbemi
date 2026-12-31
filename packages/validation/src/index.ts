@@ -117,9 +117,7 @@ export const documentTypeSchema = z.enum(documentTypes);
 
 const shortText = (label: string) => z.string().trim().min(2, `Enter the vehicle ${label}`).max(40);
 
-export const driverDetailsSchema = z.object({
-  /** Needed until the identity check has passed. It is checked, then thrown away. */
-  nin: z.union([z.literal(''), z.string().regex(/^\d{11}$/, 'A NIN has 11 digits')]).optional(),
+const vehicleShape = {
   plate: z
     .string()
     .transform((v) => v.replace(/[\s-]/g, '').toUpperCase())
@@ -128,7 +126,24 @@ export const driverDetailsSchema = z.object({
   vehicleModel: shortText('model'),
   colour: shortText('colour'),
   seats: z.number().int().min(1, 'At least 1 passenger seat').max(30, 'At most 30 passenger seats'),
-});
+};
+export const vehicleSchema = z.object(vehicleShape);
+const blank = (v: unknown) => (v === '' || v === 0 ? undefined : v);
+export const driverDetailsSchema = z
+  .object({
+    /** Needed until the identity check has passed. It is checked, then thrown away. */
+    nin: z.union([z.literal(''), z.string().regex(/^\d{11}$/, 'A NIN has 11 digits')]).optional(),
+    // A fleet driver without their own vehicle leaves all of these empty.
+    plate: z.preprocess(blank, vehicleShape.plate.optional()),
+    vehicleMake: z.preprocess(blank, vehicleShape.vehicleMake.optional()),
+    vehicleModel: z.preprocess(blank, vehicleShape.vehicleModel.optional()),
+    colour: z.preprocess(blank, vehicleShape.colour.optional()),
+    seats: z.preprocess(blank, vehicleShape.seats.optional()),
+  })
+  .refine(
+    (d) => new Set([d.plate, d.vehicleMake, d.vehicleModel, d.colour, d.seats].map((x) => x === undefined)).size === 1,
+    'Fill in all the vehicle details, or leave them all empty',
+  );
 
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
@@ -154,11 +169,13 @@ export interface DriverApplication {
   identityChecked: boolean;
   /** True while the identity check is a stand-in, not a real provider */
   identitySimulated: boolean;
-  plate: string;
-  vehicleMake: string;
-  vehicleModel: string;
-  colour: string;
-  seats: number;
+  plate: string | null;
+  vehicleMake: string | null;
+  vehicleModel: string | null;
+  colour: string | null;
+  seats: number | null;
+  /** Set when this person belongs to a fleet */
+  fleetName: string | null;
   reviewNote: string | null;
   documents: { type: DocumentType; expiresOn: string; expired: boolean }[];
 }
@@ -234,6 +251,8 @@ export interface TripOptions {
 export interface TripSummary {
   id: string;
   routeName: string;
+  /** True when passengers pay the balance into the fleet's account */
+  balanceToFleet: boolean;
   status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
   departsAt: string;
   seats: number;
@@ -306,6 +325,8 @@ export interface BookingView {
   holdExpiresAt: string;
   /** Only once the fee is paid */
   pin: string | null;
+  /** Set when the balance goes to a fleet's account instead of the driver */
+  payTo: { fleet: string; bankName: string; accountName: string; accountNumber: string } | null;
   driver: { name: string; phone: string; vehicle: string; plate: string } | null;
   canCancel: boolean;
   refundIfCancelledNow: boolean;
@@ -416,4 +437,79 @@ export interface IncidentView {
   safeAt: string | null;
   location: { latitude: number; longitude: number; at: string } | null;
   contacts: Contact[];
+}
+
+export const fleetNameSchema = z.object({ name: z.string().trim().min(3, 'Enter the fleet name').max(60) });
+export const fleetPaymentSchema = z
+  .object({
+    payTo: z.enum(['DRIVER', 'FLEET']),
+    bankName: z.string().trim().max(60).default(''),
+    accountName: z.string().trim().max(80).default(''),
+    accountNumber: z.string().trim().default(''),
+  })
+  .refine((p) => p.payTo === 'DRIVER' || (p.bankName.length > 1 && p.accountName.length > 1), 'Enter the bank and account name')
+  .refine((p) => p.payTo === 'DRIVER' || /^\d{10}$/.test(p.accountNumber), 'An account number has 10 digits');
+export const inviteSchema = z.object({
+  contact: z.string().trim().min(5, 'Enter their email or phone number').max(100),
+  kind: z.enum(['MANAGER', 'DRIVER']),
+});
+export const assignSchema = z.object({ userId: z.uuid().nullable() });
+export const vehicleDocumentTypes = ['VEHICLE_LICENCE', 'INSURANCE'] as const;
+export const vehicleDocumentTypeSchema = z.enum(vehicleDocumentTypes, 'Unknown document');
+export type VehicleDocumentType = (typeof vehicleDocumentTypes)[number];
+export type VehicleInput = z.input<typeof vehicleSchema>;
+export type FleetPaymentInput = z.input<typeof fleetPaymentSchema>;
+export type FleetKind = 'OWNER' | 'MANAGER' | 'DRIVER';
+
+export interface FleetVehicleView {
+  id: string;
+  plate: string;
+  vehicleMake: string;
+  vehicleModel: string;
+  colour: string;
+  seats: number;
+  status: DriverStatus;
+  reviewNote: string | null;
+  driverId: string | null;
+  driverName: string | null;
+  documents: { type: VehicleDocumentType; expiresOn: string; expired: boolean }[];
+}
+export interface FleetMemberView {
+  id: string;
+  /** Empty until they accept */
+  userId: string | null;
+  name: string | null;
+  contact: string;
+  kind: FleetKind;
+  approvedDriver: boolean;
+}
+export interface FleetView {
+  id: string;
+  name: string;
+  myKind: FleetKind;
+  payment: { payTo: 'DRIVER' | 'FLEET'; bankName: string; accountName: string; accountNumber: string };
+  /** A driver sees only their own vehicle; members are for owners and managers */
+  vehicles: FleetVehicleView[];
+  members: FleetMemberView[];
+}
+export interface FleetInvitation {
+  id: string;
+  fleetName: string;
+  kind: FleetKind;
+}
+export interface FleetTrip {
+  id: string;
+  driverName: string;
+  plate: string;
+  journey: string;
+  departsAt: string;
+  status: 'SCHEDULED' | 'CANCELLED' | 'COMPLETED';
+  seats: number;
+  /** Balances of everyone who paid the fee, and of those already boarded */
+  expected: number;
+  boarded: number;
+  passengers: { name: string; seats: number; status: BookingStatus; balance: number }[];
+}
+export interface VehicleReviewItem extends FleetVehicleView {
+  fleetName: string;
 }
