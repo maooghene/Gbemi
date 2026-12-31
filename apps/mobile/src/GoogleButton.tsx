@@ -13,12 +13,28 @@ export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void })
   const [clientId, setClientId] = useState<string | null>(null);
   const [newcomer, setNewcomer] = useState<{ token: string; name: string }>();
   const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (isRunningInExpoGo()) return;
     api.googleClientId().then(setClientId, () => {});
   }, []);
   if (!clientId) return null;
+
+  const { GoogleSignInButton } = library();
+
+  async function press() {
+    setBusy(true);
+    setError('');
+    try {
+      await signIn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not sign in with Google');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function signIn() {
     const { GoogleOneTapSignIn, isSuccessResponse } = library();
@@ -34,8 +50,19 @@ export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void })
   }
 
   return (
-    <View style={{ marginTop: 12 }}>
-      <Submit title="Continue with Google" action={signIn} />
+    <View style={{ marginBottom: 20 }}>
+      {/* Google's own button, so its icon and wording are the official ones. */}
+      <GoogleSignInButton
+        signInBehavior="none"
+        onPress={press}
+        loading={busy}
+        disabled={busy}
+        size="wide"
+        colorScheme="light"
+        accessibilityLabel="Sign in with Google"
+        style={{ alignSelf: 'center' }}
+      />
+      {error ? <Text style={{ color: colors.danger, marginTop: 8 }}>{error}</Text> : null}
       {newcomer ? (
         <View style={{ marginTop: 16, borderWidth: 1, borderColor: colors.sun, borderRadius: 18, padding: 16 }}>
           <Text style={{ marginBottom: 12 }}>Welcome, {newcomer.name}. Add your phone number to finish.</Text>
@@ -49,6 +76,11 @@ export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void })
           />
         </View>
       ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20 }}>
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+        <Text style={{ color: colors.muted }}>or use email</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+      </View>
     </View>
   );
 }

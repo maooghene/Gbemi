@@ -28,6 +28,7 @@ function loadScript() {
 export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void }) {
   const slot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
+  const [shown, setShown] = useState(false);
   const [newcomer, setNewcomer] = useState<{ token: string; name: string }>();
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void })
       if (!clientId) return;
       await loadScript();
       if (!current || !slot.current) return;
+      setShown(true);
       window.google!.accounts.id.initialize({ client_id: clientId, callback: ({ credential }) => void signIn(credential) });
       window.google!.accounts.id.renderButton(slot.current, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', width: 320 });
     })().catch(() => setError('Google sign-in is not available right now'));
@@ -56,7 +58,7 @@ export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void })
   }, [onUser]);
 
   return (
-    <div className="mt-4">
+    <div className={shown ? 'mb-5' : 'hidden'}>
       <div ref={slot} className="flex justify-center" />
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
       {newcomer && (
@@ -73,6 +75,9 @@ export function GoogleButton({ onUser }: { onUser: (user: PublicUser) => void })
           </Form>
         </div>
       )}
+      <p className="mt-5 flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+        or use email
+      </p>
     </div>
   );
 }

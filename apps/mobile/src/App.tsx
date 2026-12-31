@@ -44,6 +44,7 @@ function SignIn({ onUser }: { onUser: OnUser }) {
 
   return (
     <Screen title={creating ? 'Create your account' : 'Sign in'}>
+      <GoogleButton onUser={onUser} />
       {creating && <Field label="Full name" value={fullName} onChangeText={setFullName} autoCapitalize="words" />}
       <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" />
       {creating && <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />}
@@ -54,7 +55,6 @@ function SignIn({ onUser }: { onUser: OnUser }) {
           onUser(creating ? await api.register({ fullName, email, phone, password }) : await api.login({ email, password }))
         }
       />
-      <GoogleButton onUser={onUser} />
       <TextButton title={creating ? 'Have an account? Sign in' : 'New here? Create an account'} onPress={() => setCreating(!creating)} />
     </Screen>
   );
